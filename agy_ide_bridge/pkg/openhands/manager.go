@@ -1,14 +1,16 @@
-// Package openhands runs the OpenHands CLI (pip package openhands-ai) on this machine.
+// Package openhands runs OpenHands (pip package openhands) turns on this machine.
 //
-// The CLI has a headless mode made for scripts: `openhands --headless --json -t "<task>"` prints one JSON object per
-// line (an action, an observation, a message), and `--override-with-envs` takes the model and its key from
-// LLM_MODEL / LLM_API_KEY / LLM_BASE_URL, so a run needs no file in the user's home. This package owns that run: the
-// install, the settings, the process tree and a log of every line it printed (see handlers.go for the routes).
+// The `openhands` CLI is a terminal UI with no headless one-shot mode, so a turn runs the OpenHands SDK
+// (`openhands.sdk`, shipped with openhands-ai) through the driver in driver.py: it prints one JSON object per line (an
+// action, an observation, a message) and takes the model and its key from LLM_MODEL / LLM_API_KEY / LLM_BASE_URL,
+// so a run needs no file in the user's home. This package owns that run: the install, the settings, the process tree
+// and a log of every line it printed (see handlers.go for the routes).
 package openhands
 
 import (
 	"bufio"
 	"context"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"os"
@@ -20,6 +22,11 @@ import (
 
 	"gemini-server/pkg/procgroup"
 )
+
+// driverPy is the turn driver: written under root() and run by the interpreter the CLI itself uses.
+//
+//go:embed driver.py
+var driverPy string
 
 // Config is what the app saved for OpenHands: the model its runs use and, from the settings page, the key.
 type Config struct {
@@ -34,6 +41,9 @@ type Manager struct {
 	home      string
 	workspace string
 	customBin string
+
+	// DriverPath overrides the embedded driver (a test points it at a stand-in script); empty means the real one.
+	DriverPath string
 
 	mu      sync.Mutex
 	cfg     Config
@@ -126,7 +136,8 @@ func (m *Manager) BinPath() string {
 	return ""
 }
 
-// Version runs `openhands --version`. The CLI imports a lot, so this is allowed to be slow on a phone.
+// Version is the installed CLI's version: `openhands --version` when the binary answers it, else the `openhands`
+// package's version as the interpreter the CLI uses sees it (the CLI imports a lot, so this may be slow on a phone).
 func (m *Manager) Version() string {
 	bin := m.BinPath()
 	if bin == "" {
@@ -134,11 +145,63 @@ func (m *Manager) Version() string {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, bin, "--version").Output()
-	if err != nil && len(out) == 0 {
-		return ""
+	if out, err := exec.CommandContext(ctx, bin, "--version").Output(); err == nil {
+		if v := strings.TrimSpace(string(out)); v != "" {
+			return v
+		}
 	}
-	return strings.TrimSpace(string(out))
+	if py := m.Interpreter(); py != "" {
+		query := `import importlib.metadata as m; print(m.version("openhands"))`
+		if out, err := exec.CommandContext(ctx, py, "-c", query).Output(); err == nil {
+			if v := strings.TrimSpace(string(out)); v != "" {
+				return "openhands " + v
+			}
+		}
+	}
+	return ""
+}
+
+// Interpreter is the Python the CLI installed into: the one its shebang names (uv tool, pipx and pip --user each
+// get their own), else the python3 on the PATH.
+func (m *Manager) Interpreter() string {
+	bin := m.BinPath()
+	if bin != "" {
+		if f, err := os.Open(bin); err == nil {
+			line, _ := bufio.NewReader(f).ReadString('\n')
+			f.Close()
+			if strings.HasPrefix(line, "#!") {
+				fields := strings.Fields(strings.TrimSpace(strings.TrimPrefix(line, "#!")))
+				if len(fields) > 0 {
+					cand := fields[0]
+					if filepath.Base(cand) == "env" && len(fields) > 1 {
+						cand = fields[1]
+					}
+					if st, err := os.Stat(cand); err == nil && !st.IsDir() {
+						return cand
+					}
+				}
+			}
+		}
+	}
+	return m.Python()
+}
+
+// driver returns the script a turn runs: the override, else the embedded one written under root().
+func (m *Manager) driver() (string, error) {
+	if m.DriverPath != "" {
+		return m.DriverPath, nil
+	}
+	path := filepath.Join(m.root(), "driver.py")
+	if b, err := os.ReadFile(path); err == nil && string(b) == driverPy {
+		return path, nil
+	}
+	if err := os.MkdirAll(m.root(), 0o755); err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(path, []byte(driverPy), 0o644); err != nil {
+		return "", err
+	}
+	return path, nil
 }
 
 // Python is the interpreter an install would use.
@@ -214,8 +277,8 @@ func (m *Manager) RunID() string {
 // Start begins a headless turn: OpenHands works in cwd on prompt, and every line it prints goes to the subscribers of
 // Events() and into runs/<id>.jsonl.
 //
-// Headless always approves every action — the CLI documents that it cannot be changed — so the working folder is the
-// project the user opened, never the phone at large.
+// A run approves every action of the agent (nobody sits in front of the machine to confirm them), so the working
+// folder is the project the user opened, never the phone at large.
 func (m *Manager) Start(prompt, cwd string) (string, error) {
 	prompt = strings.TrimSpace(prompt)
 	if prompt == "" {
@@ -248,8 +311,18 @@ func (m *Manager) Start(prompt, cwd string) (string, error) {
 		return "", err
 	}
 
-	args := []string{"--headless", "--json", "--override-with-envs", "--exit-without-confirmation", "-t", prompt}
-	cmd := exec.Command(bin, args...)
+	interpreter := m.Interpreter()
+	if interpreter == "" {
+		log.Close()
+		return "", errors.New("no Python found: install the OpenHands CLI first")
+	}
+	driver, err := m.driver()
+	if err != nil {
+		log.Close()
+		return "", err
+	}
+	args := []string{driver, "-t", prompt, "--cwd", cwd}
+	cmd := exec.Command(interpreter, args...)
 	cmd.Dir = cwd
 	cmd.Env = append(os.Environ(), "NO_COLOR=1", "TERM=dumb", "OPENHANDS_SUPPRESS_BANNER=1")
 	if cfg.Model != "" {

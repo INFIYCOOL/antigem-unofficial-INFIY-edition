@@ -18,6 +18,12 @@ import org.junit.Test
  */
 class CodexTranscriptTest {
 
+    // The recordings (src/test/resources/codex/) come from a live codex-cli account and are not in the repository;
+    // every test that replays them is skipped when they are missing, as OpenCodeTranscriptTest does.
+    private val recordingsPresent = javaClass.classLoader?.getResource("codex/live_model_switch.jsonl") != null
+
+    private fun needsRecording() = org.junit.Assume.assumeTrue("recorded Codex traffic not present", recordingsPresent)
+
     private fun resource(name: String): String =
         javaClass.classLoader!!.getResource("codex/$name")!!.readText()
 
@@ -38,6 +44,7 @@ class CodexTranscriptTest {
 
     @Test
     fun liveTurnsShowTheModelTheyRanOnAfterASwitch() {
+        needsRecording()
         val tid = threadOf("live_model_switch.jsonl")
         val t = CodexTranscript(tid)
         // the chat was on gpt-5.6-luna before (its last turn), then the user switched models per turn
@@ -57,6 +64,7 @@ class CodexTranscriptTest {
 
     @Test
     fun reasoningSummaryBecomesTheThinkingBlock() {
+        needsRecording()
         val tid = threadOf("live_model_switch.jsonl")
         val t = CodexTranscript(tid)
         replay(t, "live_model_switch.jsonl")
@@ -70,6 +78,7 @@ class CodexTranscriptTest {
 
     @Test
     fun thinkingStreamsWhileTheTurnRuns() {
+        needsRecording()
         val tid = threadOf("live_model_switch.jsonl")
         val t = CodexTranscript(tid)
         val lines = resource("live_model_switch.jsonl").lines().filter { it.isNotBlank() }
@@ -87,6 +96,7 @@ class CodexTranscriptTest {
 
     @Test
     fun reopenedChatKeepsModelsAndTokenCards() {
+        needsRecording()
         val stored = CodexJson.parseToJsonElement(resource("history_turns.json")) as JsonArray
         val meta = CodexBridgeClient.parseTurnsMeta(CodexJson.parseToJsonElement(resource("history_meta.json")).obj())
         val t = CodexTranscript("thread")
@@ -111,6 +121,7 @@ class CodexTranscriptTest {
 
     @Test
     fun reviewEndsAlthoughItsInnerTurnNeverReportsCompletion() {
+        needsRecording()
         val tid = threadOf("live_review.jsonl")
         val t = CodexTranscript(tid)
         replay(t, "live_review.jsonl")
@@ -121,6 +132,7 @@ class CodexTranscriptTest {
 
     @Test
     fun idleThreadSettlesARunningTurn() {
+        needsRecording()
         val tid = threadOf("live_review.jsonl")
         val t = CodexTranscript(tid)
         // the last event (turn/completed) never came
@@ -135,6 +147,7 @@ class CodexTranscriptTest {
      */
     @Test
     fun comingBackMidReplyKeepsWhatWasStreamedSoFar() {
+        needsRecording()
         val rec = CodexJson.parseToJsonElement(resource("midturn.json")).obj()!!
         val tid = rec.str("thread")!!
         val events = (rec["events"] as JsonArray).mapNotNull { it.obj() }
@@ -164,6 +177,7 @@ class CodexTranscriptTest {
 
     @Test
     fun finishedHistoryReplacesWhatWasSeenLive() {
+        needsRecording()
         val rec = CodexJson.parseToJsonElement(resource("midturn.json")).obj()!!
         val tid = rec.str("thread")!!
         val events = (rec["events"] as JsonArray).mapNotNull { it.obj() }
@@ -177,6 +191,7 @@ class CodexTranscriptTest {
 
     @Test
     fun usageRepeatedOnResumeDoesNotOpenATurn() {
+        needsRecording()
         val tid = threadOf("live_model_switch.jsonl")
         val t = CodexTranscript(tid)
         // the first usage event recorded is that of an older turn, repeated when the chat was resumed

@@ -50,7 +50,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 
 /**
- * Settings → OpenHands: the CLI the bridge installs (`openhands-ai`), the model and API key its turns run with, and
+ * Settings → OpenHands: the CLI the bridge installs (`openhands`), the model and API key its turns run with, and
  * the install's log while it runs.
  */
 @Composable

@@ -482,7 +482,8 @@ object JarvisVoice {
             "ogg" in ct -> "ogg"
             "flac" in ct -> "flac"
             "pcm" in ct || "l16" in ct -> "pcm"
-            else -> "pcm" // what we asked for
+            // OpenAI's speech API answers mp3 unless a response_format was asked for: treat an unknown answer as mp3
+            else -> "mp3"
         }
     }
 

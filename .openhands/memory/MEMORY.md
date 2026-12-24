@@ -116,7 +116,7 @@ Repo `INFIYCOOL/Scarletx-upstream` (main). One app from five AntiGem editions, c
   `/api/openhands/` with status/config/install/job/run/stop/sessions/log/events(WS). Config at
   `~/.antigem/openhands/config.json` mode 0600, key never returned. Runs go to
   `~/.antigem/openhands/runs/<id>.jsonl`.
-- The CLI: pip package `openhands-ai`; headless mode `openhands --headless --json -t "<task>"` prints one JSON object
+- The CLI: PyPI package `openhands` (`openhands-ai` is the agent library and ships no `openhands` binary); headless mode `openhands --headless --json -t "<task>"` prints one JSON object
   per line; `--override-with-envs` takes `LLM_MODEL`/`LLM_API_KEY`/`LLM_BASE_URL`; `--resume [ID]`/`--last`;
   `openhands mcp add`. Docs are at docs.openhands.dev/openhands/usage/cli/{headless,command-reference}.
 - Go is installable locally in the container (`curl go.dev/dl/go1.23.4...`, extracts; the module's `go 1.26.12`

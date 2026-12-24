@@ -30,7 +30,7 @@ Editions → *Install for every agent* writes them, through the IDE bridge, into
 skills folder (`~/.claude/skills`, `~/.gemini/antigravity/skills`, `~/.config/opencode/skills`,
 `~/.codex/skills`, `~/.dsh/skills`).
 
-**OpenHands as an agent (bridge edition).** OpenHands (`openhands-ai`) is a seventh agent next to Antigravity,
+**OpenHands as an agent (bridge edition).** OpenHands (`openhands`) is a seventh agent next to Antigravity,
 Claude Code, OpenCode, Codex, DeepSeek Harness and the on-device models: its chats run the CLI on the bridge, one turn
 at a time in the chat's folder. Settings → OpenHands installs and updates it (with the install log) and keeps its
 model, base URL and API key. See [docs/openhands.md](docs/openhands.md).

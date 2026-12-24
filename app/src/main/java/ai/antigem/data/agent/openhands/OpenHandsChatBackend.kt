@@ -45,7 +45,7 @@ enum class OpenHandsState(val label: String) {
 }
 
 /**
- * OpenHands (`openhands-ai`) as the bridge runs it: headless, one turn per message (`openhands --headless --json -t …`),
+ * OpenHands (`openhands`) as the bridge runs it: headless, one turn per message (`openhands --headless --json -t …`),
  * its lines streamed over `/api/openhands/events`.
  *
  * Headless approves its own actions (the CLI documents that it cannot be changed), so a turn works inside the chat's

@@ -470,13 +470,16 @@ fun ChatScreen(
     val isLocalChat = currentConv?.agent == ai.antigem.domain.model.AgentKind.LOCAL
     /** A DeepSeek Harness chat (inside the content lambdas use ai.antigem.ui.dsh.isDshChatOnScreen(): capture limit). */
     val isDshChat = currentConv?.agent == ai.antigem.domain.model.AgentKind.DSH
+    /** An OpenHands chat: its CLI runs on the bridge, one turn at a time, with no hub, tools or approvals of the app. */
+    val isOpenHandsChat = currentConv?.agent == ai.antigem.domain.model.AgentKind.OPENHANDS
     /** The chat on screen is Antigravity's (its hub, bridge banners and sign-in apply). */
-    val isAgyChat = !isClaudeChat && !isOpenCodeChat && !isCodexChat && !isLocalChat && !isDshChat
+    val isAgyChat = !isClaudeChat && !isOpenCodeChat && !isCodexChat && !isLocalChat && !isDshChat && !isOpenHandsChat
     val bridgeBackend: ai.antigem.data.agent.AgentChatBackend? = when (currentConv?.agent) {
         ai.antigem.domain.model.AgentKind.CODEX -> viewModel.codexBackend
         ai.antigem.domain.model.AgentKind.OPENCODE -> viewModel.openCodeBackend
         ai.antigem.domain.model.AgentKind.CLAUDE -> viewModel.claudeBackend
         ai.antigem.domain.model.AgentKind.DSH -> viewModel.dshBackend
+        ai.antigem.domain.model.AgentKind.OPENHANDS -> viewModel.openHandsBackend
         ai.antigem.domain.model.AgentKind.LOCAL -> viewModel.localBackend
         else -> null
     }
@@ -520,6 +523,13 @@ fun ChatScreen(
     val dshState by viewModel.dshBackend.state.collectAsState()
     val dshStatus by viewModel.dshBackend.status.collectAsState()
     val dshModelsError by viewModel.dshBackend.modelsError.collectAsState()
+    val openHandsState by viewModel.openHandsBackend.state.collectAsState()
+    val openHandsStatus by viewModel.openHandsBackend.status.collectAsState()
+    LaunchedEffect(Unit) {
+        viewModel.openHandsBackend.toasts.collect {
+            ai.antigem.ui.components.AppToastHelper.showToast(it, ai.antigem.ui.components.ChatToastType.INFO)
+        }
+    }
     // a fresh Jarvis text chat has the agent picker too; switching starts it again with that agent, still a Jarvis chat
     val jarvisManagers by ai.antigem.data.jarvis.JarvisManagers.managers.collectAsState()
     val isJarvisTextChat = currentConv?.id?.let { it in jarvisManagers.keys } == true
@@ -1045,7 +1055,22 @@ fun ChatScreen(
             onRetry = { viewModel.dshBackend.retryConnections() }
         )
     } else null
-    val agentEntries = listOfNotNull(agyEntry, claudeEntry, openCodeEntry, codexEntry, dshEntry)
+    val openHandsEntry = if (ai.antigem.domain.model.AgentKind.OPENHANDS in enabledAgents) {
+        ai.antigem.ui.agents.openHandsStatusEntry(
+            state = openHandsState,
+            status = openHandsStatus,
+            serverRestarting = serverRestarting,
+            // installs right away; Settings → OpenHands shows the log while it runs
+            onSetup = {
+                scope.launch { viewModel.openHandsBackend.install() }
+                requestedSettingsSection = ai.antigem.ui.settings.SettingsSection.OPENHANDS
+                showSettingsDialog = true
+            },
+            onRestartServer = restartLocalServer,
+            onRetry = { viewModel.openHandsBackend.refreshStatus() }
+        )
+    } else null
+    val agentEntries = listOfNotNull(agyEntry, claudeEntry, openCodeEntry, codexEntry, dshEntry, openHandsEntry)
 
     // Codex's "/" commands that open a screen of the app instead of going to Codex
     val handleCodexCommand: (ai.antigem.data.agent.codex.CodexChatBackend.AppCommand) -> Unit = { cmd ->
@@ -1317,7 +1342,7 @@ fun ChatScreen(
     val openCodeSlashCommands by openCodeBackend.slashCommands.collectAsState()
     // each agent's own list (what it really loads: the user's, the plugins' and the project's skills, its commands)
     val dshSlashCommands by viewModel.dshBackend.slashCommands.collectAsState()
-    val effectiveSlashCommands = if (isClaudeChat) claudeSlashCommands else if (isCodexChat) codexSlashCommands else if (isOpenCodeChat) openCodeSlashCommands else if (isLocalChat) emptyList() else if (isDshChat) dshSlashCommands else allSlashCommands
+    val effectiveSlashCommands = if (isClaudeChat) claudeSlashCommands else if (isCodexChat) codexSlashCommands else if (isOpenCodeChat) openCodeSlashCommands else if (isLocalChat || isOpenHandsChat) emptyList() else if (isDshChat) dshSlashCommands else allSlashCommands
 
     // the "/" menu follows the open chat's project
     LaunchedEffect(currentConv?.id, currentConv?.workspaceUri, currentConv?.agent) {
@@ -1325,7 +1350,7 @@ fun ChatScreen(
             isClaudeChat -> claudeBackend.refreshInfoForChat()
             isCodexChat -> codexBackend.refreshSkills(force = false)
             isOpenCodeChat -> openCodeBackend.refreshSlashCommands()
-            isLocalChat || isDshChat -> {}
+            isLocalChat || isDshChat || isOpenHandsChat -> {}
             // Antigravity's list is the chat's own (read again only when the chat, its folder or model changed)
             systemConnectionState.isHubOnline -> ai.antigem.data.remote.SlashCommandsCache.getCommands(agyHubUrl)
         }
@@ -2650,6 +2675,27 @@ fun ChatScreen(
                                         secondaryLabel = if (codexState == ai.antigem.data.agent.codex.CodexState.CHECKING) null else L.common.serverLogs,
                                         onSecondary = { showLocalServerOutputDialog = true }
                                     )
+                                } else if (isOpenHandsChat && openHandsState != ai.antigem.data.agent.openhands.OpenHandsState.READY) {
+                                    ai.antigem.ui.agents.AgentSetupPrompt(
+                                        agent = ai.antigem.domain.model.AgentKind.OPENHANDS,
+                                        title = when (openHandsState) {
+                                            ai.antigem.data.agent.openhands.OpenHandsState.CHECKING -> L.settings.openHands.checking
+                                            ai.antigem.data.agent.openhands.OpenHandsState.NOT_INSTALLED -> L.settings.openHands.notInstalled
+                                            ai.antigem.data.agent.openhands.OpenHandsState.REFUSED -> L.settings.openHands.refused
+                                            else -> L.settings.openHands.offline
+                                        },
+                                        message = when (openHandsState) {
+                                            ai.antigem.data.agent.openhands.OpenHandsState.NOT_INSTALLED -> L.settings.openHands.installItFirst
+                                            ai.antigem.data.agent.openhands.OpenHandsState.READY, ai.antigem.data.agent.openhands.OpenHandsState.CHECKING -> L.settings.openHands.checking
+                                            else -> openHandsEntry?.detail ?: openHandsState.label
+                                        },
+                                        statusColor = openHandsEntry?.color,
+                                        actionLabel = if (openHandsState == ai.antigem.data.agent.openhands.OpenHandsState.CHECKING) null
+                                            else openHandsEntry?.action?.label ?: L.settings.openHands.installOpenHands,
+                                        onAction = { openHandsEntry?.action?.onClick?.invoke() },
+                                        secondaryLabel = if (openHandsState == ai.antigem.data.agent.openhands.OpenHandsState.CHECKING) null else L.common.serverLogs,
+                                        onSecondary = { showLocalServerOutputDialog = true }
+                                    )
                                 } else if (ai.antigem.ui.dsh.isDshChatOnScreen() && ai.antigem.ui.dsh.dshStateOnScreen() != ai.antigem.data.agent.dsh.DshState.READY) {
                                     ai.antigem.ui.dsh.DshSetupPromptOnScreen(
                                         entry = agentEntries.firstOrNull { it.agent == ai.antigem.domain.model.AgentKind.DSH },
@@ -2680,7 +2726,7 @@ fun ChatScreen(
                                         secondaryLabel = L.common.serverLogs,
                                         onSecondary = { showLocalServerOutputDialog = true }
                                     )
-                                } else when (if (isClaudeChat || isOpenCodeChat || isCodexChat || ai.antigem.ui.local.isLocalChatOnScreen() || ai.antigem.ui.dsh.isDshChatOnScreen()) null else systemConnectionState.status) {
+                                } else when (if (isClaudeChat || isOpenCodeChat || isCodexChat || isOpenHandsChat || ai.antigem.ui.local.isLocalChatOnScreen() || ai.antigem.ui.dsh.isDshChatOnScreen()) null else systemConnectionState.status) {
                                     ai.antigem.data.remote.SystemStatus.CHECKING_AUTH -> {
                                         ai.antigem.ui.components.NewChatCheckingAuthPromptCard()
                                     }
@@ -2974,7 +3020,7 @@ fun ChatScreen(
                                     if (showWorkingRow) {
                                         item(key = "working_spinner", contentType = "working_spinner") {
                                             ai.antigem.ui.components.AgentWorkingSpinner(
-                                                color = if (isClaudeChat) ai.antigem.ui.components.ClaudeAccent else if (isOpenCodeChat) ai.antigem.ui.components.OpenCodeAccent else if (isCodexChat) ai.antigem.ui.components.CodexAccent else if (ai.antigem.ui.local.isLocalChatOnScreen()) ai.antigem.ui.components.LocalAccent else if (ai.antigem.ui.dsh.isDshChatOnScreen()) ai.antigem.ui.components.DshAccent else ai.antigem.ui.components.AgyAccent,
+                                                color = if (isClaudeChat) ai.antigem.ui.components.ClaudeAccent else if (isOpenCodeChat) ai.antigem.ui.components.OpenCodeAccent else if (isCodexChat) ai.antigem.ui.components.CodexAccent else if (ai.antigem.ui.local.isLocalChatOnScreen()) ai.antigem.ui.components.LocalAccent else if (ai.antigem.ui.dsh.isDshChatOnScreen()) ai.antigem.ui.components.DshAccent else if (isOpenHandsChat) ai.antigem.ui.components.OpenHandsAccent else ai.antigem.ui.components.AgyAccent,
                                                 compacting = (isClaudeChat && claudeCompacting) || (isAgyChat && agyCompacting),
                                                 // "Clauding" only in Claude chats
                                                 claude = isClaudeChat,
@@ -3508,16 +3554,22 @@ fun ChatScreen(
                 if (!isReadOnlyChat) ChatInputBar(
                     isOnline = if (ai.antigem.ui.local.isLocalChatOnScreen()) ai.antigem.ui.local.localStateOnScreen() == ai.antigem.data.agent.local.LocalState.READY
                         else if (ai.antigem.ui.dsh.isDshChatOnScreen()) !ai.antigem.ui.dsh.dshStateOnScreen().isBlocking
+                        else if (isOpenHandsChat) !openHandsState.isBlocking
                         else if (isCodexChat) codexState != ai.antigem.data.agent.codex.CodexState.OFFLINE && codexState != ai.antigem.data.agent.codex.CodexState.NOT_INSTALLED && codexState != ai.antigem.data.agent.codex.CodexState.DISABLED && codexState != ai.antigem.data.agent.codex.CodexState.OUTDATED
                         else if (isOpenCodeChat) !openCodeState.isBlocking else if (isClaudeChat) !claudeState.isBlocking else systemConnectionState.canSend,
                     isAuth = when {
-                        needsApiModel || ai.antigem.ui.local.isLocalChatOnScreen() || ai.antigem.ui.dsh.isDshChatOnScreen() || isOpenCodeChat -> true
+                        needsApiModel || ai.antigem.ui.local.isLocalChatOnScreen() || ai.antigem.ui.dsh.isDshChatOnScreen() || isOpenCodeChat || isOpenHandsChat -> true
                         isCodexChat -> codexState != CodexState.SIGNED_OUT
                         isClaudeChat -> !claudeChatState.needsSignIn
                         else -> systemConnectionState.isAuth
                     },
                     needsApiModel = needsApiModel,
                     offlineMessage = if (ai.antigem.ui.local.isLocalChatOnScreen()) L.chat.screen.downloadTheRuntimeAndAModel2
+                    else if (isOpenHandsChat) when (openHandsState) {
+                        ai.antigem.data.agent.openhands.OpenHandsState.NOT_INSTALLED -> L.settings.openHands.installItFirst
+                        ai.antigem.data.agent.openhands.OpenHandsState.REFUSED -> L.settings.openHands.refused
+                        else -> L.settings.openHands.offline
+                    }
                     else if (ai.antigem.ui.dsh.isDshChatOnScreen()) when (ai.antigem.ui.dsh.dshStateOnScreen()) {
                         ai.antigem.data.agent.dsh.DshState.NOT_INSTALLED -> L.chat.screen.dshIsNotInstalledOnThe
                         ai.antigem.data.agent.dsh.DshState.DISABLED, ai.antigem.data.agent.dsh.DshState.OUTDATED -> L.chat.screen.restartTheServerToUseDsh
@@ -3622,7 +3674,7 @@ fun ChatScreen(
                     isTranscribingAudio = isTranscribingAudio,
                     speechManager = if (isClaudeChat) viewModel.claudeVoice else if (isCodexChat || isOpenCodeChat || ai.antigem.ui.local.isLocalChatOnScreen() || ai.antigem.ui.dsh.isDshChatOnScreen()) viewModel.codexVoice else viewModel.speechManager,
                     // Claude, Codex, dsh and the on-device chat cannot take audio: a voice note becomes text
-                    voiceNotesAsText = isClaudeChat || isCodexChat || ai.antigem.ui.local.isLocalChatOnScreen() || ai.antigem.ui.dsh.isDshChatOnScreen(),
+                    voiceNotesAsText = isClaudeChat || isCodexChat || isOpenHandsChat || ai.antigem.ui.local.isLocalChatOnScreen() || ai.antigem.ui.dsh.isDshChatOnScreen(),
                     // dictation everywhere (the phone or Claude turns speech into text); voice notes (audio the model
                     // hears) only for Antigravity: Claude, Codex, OpenCode and the on-device chat take no audio
                     voiceEnabled = true,

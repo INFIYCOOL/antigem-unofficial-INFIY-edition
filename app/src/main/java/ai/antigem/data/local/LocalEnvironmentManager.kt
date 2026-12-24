@@ -586,7 +586,7 @@ object LocalEnvironmentManager {
         val builtin = ai.antigem.data.receiver.TermuxApiReceiver.BUILT_IN_METHODS.joinToString("|")
         val settings = "Settings → Termux Support → Termux:API"
         val header = """
-            |#!$prefix/bin/bash
+            |#!$prefix/bin/sh
             |# Written by AntiGem (edits are overwritten). The termux-* commands (termux-api package) run this with an API
             |# method. $settings chooses who handles them: AntiGem itself (built-in) or AntiGem's Termux:API app.
             |""".trimMargin()
@@ -614,12 +614,12 @@ object LocalEnvironmentManager {
             |esac
             |shift
             |
-            |EXTRA_ARGS=()
+            |INPUT=""
             |if [ ! -t 0 ]; then
             |    INPUT=${'$'}(timeout 0.1 cat 2>/dev/null || true)
-            |    if [ -n "${'$'}INPUT" ]; then
-            |        EXTRA_ARGS=(--es text "${'$'}INPUT" --es message "${'$'}INPUT" --es content "${'$'}INPUT")
-            |    fi
+            |fi
+            |if [ -n "${'$'}INPUT" ]; then
+            |    set -- --es text "${'$'}INPUT" --es message "${'$'}INPUT" --es content "${'$'}INPUT" "${'$'}@"
             |fi
             |
             |TMP_DIR="${'$'}{TMPDIR:-$prefix/tmp}"
@@ -631,7 +631,6 @@ object LocalEnvironmentManager {
             |    -n "$pkg/ai.antigem.data.receiver.TermuxApiReceiver" \
             |    --es "api_method" "${'$'}METHOD" \
             |    --es "socket_output" "${'$'}TMP_OUT" \
-            |    "${'$'}{EXTRA_ARGS[@]}" \
             |    "${'$'}@" > /dev/null 2>&1
             |
             |# only these answer (BatteryStatus, Clipboard without "set"): the receiver writes the answer to TMP_OUT after am

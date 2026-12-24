@@ -217,21 +217,22 @@ func (m *Manager) Install() error {
 	return nil
 }
 
-// installCommand is the installer for a tool, with the package the CLI ships in.
+// installCommand is the installer for a tool, with the package the CLI ships in: PyPI's `openhands`
+// ("OpenHands CLI"), not `openhands-ai` (the agent library, which ships no openhands binary).
 func installCommand(tool, python string) *exec.Cmd {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	// the command owns the timeout: cancel is called by the process ending, or by the deadline
 	go func() { <-ctx.Done(); cancel() }()
 	switch tool {
 	case "uv":
-		return exec.CommandContext(ctx, "uv", "tool", "install", "--force", "openhands-ai")
+		return exec.CommandContext(ctx, "uv", "tool", "install", "--force", "openhands")
 	case "pipx":
-		return exec.CommandContext(ctx, "pipx", "install", "--force", "openhands-ai")
+		return exec.CommandContext(ctx, "pipx", "install", "--force", "openhands")
 	default:
 		if python == "" {
 			python = "python3"
 		}
-		return exec.CommandContext(ctx, python, "-m", "pip", "install", "--user", "--upgrade", "openhands-ai")
+		return exec.CommandContext(ctx, python, "-m", "pip", "install", "--user", "--upgrade", "openhands")
 	}
 }
 

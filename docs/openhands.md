@@ -1,6 +1,6 @@
 # OpenHands in AntiGem
 
-OpenHands (`openhands-ai`, the CLI from All Hands AI) runs on the machine the bridge runs on. This page says what is
+OpenHands (`openhands`, the CLI from All Hands AI) runs on the machine the bridge runs on. This page says what is
 in place, and what a chat tab for it would still need.
 
 ## What runs
@@ -11,7 +11,7 @@ The bridge owns the CLI: it installs it, remembers the model it should use, and 
 GET  /api/openhands/status            installed, version, python, installer, running turn, settings
 GET  /api/openhands/config            model, base URL, whether a key is set
 POST /api/openhands/config            {"model","base_url","api_key","extra_env"}
-POST /api/openhands/install           uv tool install openhands-ai, else pipx, else pip --user (in the background)
+POST /api/openhands/install           uv tool install openhands, else pipx, else pip --user (in the background)
 GET  /api/openhands/job               the install's log so far
 POST /api/openhands/run               {"prompt","cwd"} → {"run_id"}
 POST /api/openhands/stop              ends the turn and everything it started

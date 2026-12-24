@@ -306,6 +306,49 @@ fun dshStatusEntry(
     }
 }
 
+/**
+ * OpenHands on the bridge: the CLI it installed, and why a turn cannot start (not installed, the server has it off,
+ * the server is not answering). Its turns run one at a time from the chat, so there is nothing to queue or approve.
+ */
+fun openHandsStatusEntry(
+    state: ai.antigem.data.agent.openhands.OpenHandsState,
+    status: ai.antigem.data.agent.openhands.OpenHandsStatus?,
+    serverRestarting: Boolean,
+    onSetup: () -> Unit,
+    onRestartServer: () -> Unit,
+    onRetry: () -> Unit
+): AgentStatusEntry {
+    val color = when (state) {
+        ai.antigem.data.agent.openhands.OpenHandsState.READY -> SystemStatus.READY.dotColor
+        ai.antigem.data.agent.openhands.OpenHandsState.CHECKING -> SystemStatus.STARTING.dotColor
+        ai.antigem.data.agent.openhands.OpenHandsState.OFFLINE -> SystemStatus.OFFLINE.dotColor
+        else -> ClaudeStatus.ERROR.dotColor
+    }
+    if (serverRestarting) {
+        return AgentStatusEntry(AgentKind.OPENHANDS, L.common.restarting, SystemStatus.STARTING.dotColor, L.agents.agentStatusUi.theLocalServerIsRestarting, pending = true)
+    }
+    fun entry(detail: String? = null, action: AgentStatusAction? = null) = AgentStatusEntry(
+        AgentKind.OPENHANDS, state.label, color, detail, action,
+        pending = state == ai.antigem.data.agent.openhands.OpenHandsState.CHECKING,
+        isReady = state == ai.antigem.data.agent.openhands.OpenHandsState.READY
+    )
+    return when (state) {
+        ai.antigem.data.agent.openhands.OpenHandsState.CHECKING -> entry(L.settings.openHands.checking)
+        ai.antigem.data.agent.openhands.OpenHandsState.READY -> entry(
+            status?.version?.takeIf { it.isNotBlank() }?.let { L.settings.openHands.versionLabel(it) }
+        )
+        ai.antigem.data.agent.openhands.OpenHandsState.NOT_INSTALLED -> entry(
+            L.settings.openHands.notInstalled, AgentStatusAction(L.common.install, onSetup)
+        )
+        ai.antigem.data.agent.openhands.OpenHandsState.REFUSED -> entry(
+            L.settings.openHands.refused, AgentStatusAction(L.common.restart, onRestartServer)
+        )
+        ai.antigem.data.agent.openhands.OpenHandsState.OFFLINE -> entry(
+            L.agents.agentStatusUi.theServerIsNotRunning, AgentStatusAction(L.common.start, onRestartServer)
+        )
+    }
+}
+
 fun claudePlanLabel(raw: String): String = when (raw.lowercase()) {
     "pro" -> L.agents.agentStatusUi.pro
     "max" -> L.agents.agentStatusUi.max

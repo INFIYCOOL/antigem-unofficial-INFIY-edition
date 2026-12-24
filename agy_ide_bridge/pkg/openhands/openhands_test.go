@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -63,23 +64,47 @@ func TestConfigRoundTripKeepsTheKeyOutOfStatus(t *testing.T) {
 	}
 }
 
-// fakeCLI is a stand-in for the real CLI: it answers --version, and prints two JSON lines for a run.
+// fakeCLI stands in for the real CLI: a Python script (as the real one is, so its shebang names the interpreter a turn
+// runs with) that answers --version.
 func fakeCLI(t *testing.T, home string) string {
 	t.Helper()
 	path := filepath.Join(home, "openhands")
-	script := `#!/bin/sh
-case "$1" in
-  --version) echo "openhands 1.2.3"; exit 0 ;;
-esac
-echo '{"type":"action","action":"run","command":"ls"}'
-sleep 0.05
-echo '{"type":"observation","content":"a.txt"}'
-echo "not json at all"
+	script := `#!/usr/bin/env python3
+import sys
+if sys.argv[1:] == ["--version"]:
+    print("openhands 1.2.3")
+    sys.exit(0)
+sys.exit(2)
 `
 	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	return path
+}
+
+// fakeDriver stands in for the SDK driver: it prints the JSON lines a turn prints.
+func fakeDriver(t *testing.T, home string) string {
+	t.Helper()
+	path := filepath.Join(home, "driver.py")
+	script := `import sys
+sys.stdout.write('{"type":"action","action":"terminal","args":{"command":"ls"}}\n')
+sys.stdout.write('{"type":"observation","observation":"terminal","content":"a.txt"}\n')
+sys.stdout.write('not json at all\n')
+`
+	if err := os.WriteFile(path, []byte(script), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// the installers must name PyPI's `openhands` package: `openhands-ai` is the agent library and ships no binary.
+func TestInstallCommandUsesTheCLIPackage(t *testing.T) {
+	for _, tool := range []string{"uv", "pipx", "pip"} {
+		line := strings.Join(installCommand(tool, "python3").Args, " ")
+		if !strings.HasSuffix(line, " openhands") || strings.Contains(line, "openhands-ai") {
+			t.Fatalf("%s installs the wrong package: %s", tool, line)
+		}
+	}
 }
 
 func TestStartStreamsEveryLineAndEndsTheTurn(t *testing.T) {
@@ -89,6 +114,7 @@ func TestStartStreamsEveryLineAndEndsTheTurn(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := NewManager(home, work, fakeCLI(t, home))
+	m.DriverPath = fakeDriver(t, home)
 
 	if !m.Status()["installed"].(bool) {
 		t.Fatal("a binary the manager was pointed at must count as installed")
@@ -161,6 +187,7 @@ func TestStartRefusesWhatCannotWork(t *testing.T) {
 		t.Fatal("no binary: a turn must not start")
 	}
 	m2 := NewManager(home, filepath.Join(home, "nope"), fakeCLI(t, home))
+	m2.DriverPath = fakeDriver(t, home)
 	if _, err := m2.Start("hello", filepath.Join(home, "nope")); err == nil {
 		t.Fatal("a missing folder must be refused")
 	}

@@ -3,9 +3,11 @@
   "version_name": "2.6.0",
   "min_supported_version_code": 2,
   "changelog": [
-    "OpenHands is a new agent, next to Antigravity, Claude Code, OpenCode, Codex, DeepSeek Harness and the on-device models: its chats run the OpenHands CLI (`openhands-ai`) on the bridge, one turn at a time, in the chat's own folder. Its replies, tool cards and warnings stream into the chat, and its chats are listed, renamed, archived and deleted like every other agent's",
-    "Settings -> OpenHands: the state of the install (version, installer), Install/Update with the log while it runs, and the model, base URL and API key its turns use. The key stays on the server and never comes back to the phone",
-    "OpenHands has its own logo, colour, sidebar, home-screen shortcuts, Web Sync labels and settings-search entries. Teams and Jarvis tasks don't drive it (headless OpenHands approves every action, so its turns only start from its own chat); it skips skills and MCP, which it takes from its own config"
+    "OpenHands is a new agent, next to Antigravity, Claude Code, OpenCode, Codex, DeepSeek Harness and the on-device models: its chats run OpenHands on the bridge, one turn at a time, in the chat's own folder. Its replies, tool cards and warnings stream into the chat, and its chats are listed, renamed, archived and deleted like every other agent's",
+    "A turn runs the OpenHands SDK (shipped with the CLI) through a driver the bridge writes itself: the `openhands` command is a terminal UI with no headless one-shot mode, so the bridge drives the agent loop and streams one JSON event per line. Install now pulls PyPI's `openhands` package (the CLI), not `openhands-ai` (the library, which ships no command)",
+    "A chat with OpenHands that cannot run yet says why in the chat itself: not installed (with Install), the server has it turned off (Restart) or the server is not answering",
+    "Settings -> OpenHands: the state of the install (version, installer), Install/Update with the log while it runs, and the model, base URL and API key its turns use. The key stays on the server and never comes back to the app",
+    "OpenHands has its own logo, colour, sidebar, home-screen shortcuts, Web Sync labels and settings-search entries. Teams and Jarvis tasks don't drive it (a headless run approves every action, so its turns only start from its own chat)"
   ],
   "is_critical": false
 }

@@ -1,12 +1,12 @@
 package ai.antigem.data.ide
 
 /**
- * OpenHands (pip package `openhands-ai`) in the guest terminal. Its headless run is the one the bridge drives for the
+ * OpenHands (pip package `openhands`) in the guest terminal. Its headless run is the one the bridge drives for the
  * app (`/api/openhands/`: same flags, same model variables), so these commands are also the way to use it by hand.
  */
 internal val openHandsExamples = listOf(
     QuickCommand("openhands-install", "openhands install",
-        "uv tool install openhands-ai 2>/dev/null || pipx install openhands-ai 2>/dev/null || python3 -m pip install --user --upgrade openhands-ai",
+        "uv tool install openhands 2>/dev/null || pipx install openhands 2>/dev/null || python3 -m pip install --user --upgrade openhands",
         category = "openhands", description = "uv, else pipx, else pip"),
     QuickCommand("openhands-start", "openhands", "openhands", category = "openhands"),
     QuickCommand("openhands-task", "openhands --headless -t …", "openhands --headless -t @[\$OPENHANDS_TASK]",
@@ -14,9 +14,9 @@ internal val openHandsExamples = listOf(
     QuickCommand("openhands-task-json", "openhands --headless --json -t …",
         "openhands --headless --json -t @[\$OPENHANDS_TASK]", category = "openhands",
         description = "one JSON object per line"),
-    QuickCommand("openhands-env", "openhands with a model from variables",
-        "LLM_MODEL=@[\$LLM_MODEL] LLM_API_KEY=@[\$LLM_API_KEY] LLM_BASE_URL=@[\$LLM_BASE_URL] openhands --headless --override-with-envs -t @[\$OPENHANDS_TASK]",
-        category = "openhands", description = "the flags the bridge uses"),
+    QuickCommand("openhands-env", "openhands with the model from the environment",
+        "openhands --headless --override-with-envs -t @[\$OPENHANDS_TASK]", category = "openhands",
+        description = "the run the bridge makes: LLM_MODEL, LLM_API_KEY and LLM_BASE_URL come from the environment"),
     QuickCommand("openhands-resume", "openhands --resume", "openhands --resume", category = "openhands"),
     QuickCommand("openhands-last", "openhands --resume --last", "openhands --resume --last", category = "openhands"),
     QuickCommand("openhands-approve", "openhands --always-approve", "openhands --always-approve",

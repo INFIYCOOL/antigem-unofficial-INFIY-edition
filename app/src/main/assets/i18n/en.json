@@ -12712,7 +12712,14 @@
     "settings.openHands.status": "Status",
     "settings.openHands.installOpenHands": "Install OpenHands",
     "settings.openHands.modelAndApiKey": "Model and API key",
-    "settings.openHands.installModelApiKey": "install, model, API key"
+    "settings.openHands.installModelApiKey": "install, model, API key",
+    "settings.openHands.notInstalled": "OpenHands is not installed on the server",
+    "settings.openHands.installItFirst": "Install it in Settings → OpenHands, then send the message again",
+    "settings.openHands.offline": "The server is not answering. Start it, then try again",
+    "settings.openHands.refused": "The server has OpenHands support turned off. Restart the bridge to turn it on",
+    "settings.openHands.checking": "Checking OpenHands…",
+    "settings.openHands.versionLabel": "OpenHands {version}",
+    "settings.openHands.skippedForTeamsAndTasks": "OpenHands turns start from their own chat, so teams and Jarvis tasks cannot use it"
   },
   "notes": {
     "settings.language.aiOff": "Segmented button: the agent picks its reply language",
