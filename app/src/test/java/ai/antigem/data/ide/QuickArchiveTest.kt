@@ -20,12 +20,12 @@ class QuickArchiveTest {
         val original = QuickLibrary.defaults.first { it.id == "status" }.copy(body = "git status --short", pinned = true)
         val custom = cmd.copy(category = "personal")
         val previous = QuickLibrary(commands = listOf(original, custom), recent = listOf(custom.id),
-            categories = QuickCategory.defaults - QuickCategory.additions - QuickCategory.codex)
+            categories = QuickCategory.defaults - QuickCategory.additions - QuickCategory.codex - QuickCategory.openhands)
         val oldJson = QuickArchive.export(QuickLibrary(), QuickFormat.JSON, false).decodeToString()
         val json = kotlinx.serialization.json.Json { encodeDefaults = true }
         val menu = json.encodeToString(QuickLibrary.serializer(), previous)
         val migrated = QuickArchive.localBook(menu.encodeToByteArray())
-        assertEquals(listOf(original, custom) + additionalQuickExamples + codexExamples, migrated.commands)
+        assertEquals(listOf(original, custom) + additionalQuickExamples + codexExamples + openHandsExamples, migrated.commands)
         assertEquals(previous.recent, migrated.recent)
         assertEquals(QuickCategory.defaults.toSet(), migrated.categories.toSet())
         val removed = migrated.remove(additionalQuickExamples.first())
@@ -37,11 +37,11 @@ class QuickArchiveTest {
 
     @Test fun codexUpgradeKeepsExistingShortcutsAndDoesNotRestoreDeletedExamples() {
         val own = cmd.copy(alias = "codex", category = "personal")
-        val old = QuickLibrary(commands = listOf(own), categories = QuickCategory.defaults - QuickCategory.codex,
+        val old = QuickLibrary(commands = listOf(own), categories = QuickCategory.defaults - QuickCategory.codex - QuickCategory.openhands,
             customOrder = true, recent = listOf(own.id))
         val json = kotlinx.serialization.json.Json { encodeDefaults = true }
         val book = QuickArchive.localBook(json.encodeToString(QuickLibrary.serializer(), old).encodeToByteArray())
-        assertEquals(listOf(own) + codexExamples, book.commands)
+        assertEquals(listOf(own) + codexExamples + openHandsExamples, book.commands)
         assertEquals(old.recent, book.recent)
         assertEquals(own.id, QuickSearch.parse("/codex", book)?.command)
         assertEquals("codex-chat", QuickSearch.parse("/codex-chat plan", book)?.category)
