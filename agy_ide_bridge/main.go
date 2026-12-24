@@ -38,6 +38,7 @@ import (
 	"gemini-server/pkg/memory"
 	"gemini-server/pkg/nativehost"
 	"gemini-server/pkg/opencode"
+	"gemini-server/pkg/openhands"
 	"gemini-server/pkg/plugins"
 	"gemini-server/pkg/relocate"
 	"gemini-server/pkg/runlog"
@@ -374,6 +375,8 @@ func main() {
 	var noCodex bool
 	var customDshBin string
 	var noDsh bool
+	var customOpenHandsBin string
+	var noOpenHands bool
 	var noAgyPatch bool
 	var noTelemetry bool
 	var forceStart bool
@@ -450,6 +453,15 @@ func main() {
 			}
 		case arg == "--no-dsh":
 			noDsh = true
+		case strings.HasPrefix(arg, "--openhands-bin="):
+			customOpenHandsBin = strings.TrimPrefix(arg, "--openhands-bin=")
+		case arg == "--openhands-bin":
+			if i+1 < len(os.Args) {
+				customOpenHandsBin = os.Args[i+1]
+				i++
+			}
+		case arg == "--no-openhands":
+			noOpenHands = true
 		case arg == "--no-agy-patch":
 			noAgyPatch = true
 		case arg == "--agy-data-dir":
@@ -607,7 +619,7 @@ func main() {
 	if runLogFile != nil {
 		h.RunLogPath = runLogFile.Path
 	}
-	for name, off := range map[string]bool{"antigravity": skipHub, "claude": noClaude, "opencode": noOpenCode, "codex": noCodex, "dsh": noDsh} {
+	for name, off := range map[string]bool{"antigravity": skipHub, "claude": noClaude, "opencode": noOpenCode, "codex": noCodex, "dsh": noDsh, "openhands": noOpenHands} {
 		if off {
 			h.AgentsOff = append(h.AgentsOff, name)
 		}
@@ -665,6 +677,18 @@ func main() {
 	} else {
 		dshMgr = dsh.NewManager(cfg.HomeDir, cfg.WorkspaceDir, customDshBin)
 		mux.Handle("/api/dsh/", dshMgr)
+	}
+
+	// OpenHands: the CLI's headless JSON run (`openhands --headless --json`), with the install and settings
+	// the bridge keeps for it; off with --no-openhands
+	if noOpenHands {
+		mux.HandleFunc("/api/openhands/", func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte(`{"success":false,"disabled":true,"error":"OpenHands is turned off in the app"}`))
+		})
+	} else {
+		mux.Handle("/api/openhands/", openhands.NewManager(cfg.HomeDir, cfg.WorkspaceDir, customOpenHandsBin))
 	}
 
 	// What every Claude / OpenCode / Codex / DeepSeek Harness chat waits for and how its turns end, sent to the app over /ws as it

@@ -3,7 +3,7 @@ package ai.antigem.data.ide
 /** A single namespace keeps a command from silently replacing a category or the global search. */
 internal object QuickAliases {
     val builtins = listOf("git", "gitea", "ssh", "android", "linux", "personal", "files", "qnap", "docker",
-        "codex", "codex-chat")
+        "codex", "codex-chat", "openhands")
     fun defaultFor(id: String) = if (id in builtins) id else ""
 
     private val syntax = Regex("[a-z][a-z0-9_-]{0,31}")

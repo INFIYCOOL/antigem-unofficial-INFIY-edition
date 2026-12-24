@@ -76,6 +76,7 @@ internal object QuickArchive {
         }
         add(QuickCategory.additions, if (legacy) QuickLibrary.extraDefaults + additionalQuickExamples else additionalQuickExamples)
         add(QuickCategory.codex, codexExamples)
+        add(QuickCategory.openhands, openHandsExamples)
         return result
     }
 

@@ -23,11 +23,12 @@ internal data class QuickCategory(
         val codex = listOf(
             QuickCategory("codex", "", QuickIcon.Code), QuickCategory("codex-chat", "", QuickIcon.Star)
         )
+        val openhands = listOf(QuickCategory("openhands", "OpenHands", QuickIcon.Star))
         val defaults = listOf(
             QuickCategory("git", "", QuickIcon.Git), QuickCategory("gitea", "", QuickIcon.Server),
             QuickCategory("ssh", "", QuickIcon.Key), QuickCategory("android", "", QuickIcon.Android),
             QuickCategory("linux", "", QuickIcon.Terminal), QuickCategory("personal", "", QuickIcon.Folder)
-        ) + additions + codex
+        ) + additions + codex + openhands
         fun forId(id: String) = when (id) {
             "status", "log", "diff", "staged", "branches", "switch", "add", "commit", "fetch",
             "pull", "push", "upstream", "merge", "remote-fetch" -> "git"
@@ -35,7 +36,7 @@ internal data class QuickCategory(
             "pwd", "ls" -> "linux"
             "agent", "login" -> "ssh"
             "mirror-refs" -> "gitea"
-            else -> "personal"
+            else -> if (id.startsWith("openhands")) "openhands" else "personal"
         }
     }
 }
@@ -104,7 +105,7 @@ internal data class QuickLibrary(
             QuickCommand("gradle", "Gradle", "./gradlew tasks"),
             QuickCommand("pwd", "pwd", "pwd"),
             QuickCommand("ls", "ls", "ls -la")
-        ) + extraDefaults + additionalQuickExamples + codexExamples
+        ) + extraDefaults + additionalQuickExamples + codexExamples + openHandsExamples
         val examplesById = defaults.associateBy { it.id }
 
         fun scope(target: String, path: String): String {
