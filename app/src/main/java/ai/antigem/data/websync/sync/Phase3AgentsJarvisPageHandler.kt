@@ -4688,6 +4688,7 @@ class Phase3AgentsJarvisPageHandler(
                         mcpStatus = srv?.status
                     }
                     AgentKind.LOCAL -> Unit
+                    AgentKind.OPENHANDS -> Unit
                 }
                 skillInstalled = runCatching { JarvisSkill.isInstalled(agentKind) }.getOrNull()
             }
@@ -4845,6 +4846,7 @@ class Phase3AgentsJarvisPageHandler(
                     Result.success("Added Jarvis MCP to Antigravity")
                 }
                 AgentKind.LOCAL -> Result.failure(Exception("On-device chat does not support MCP"))
+                AgentKind.OPENHANDS -> Result.failure(Exception("OpenHands takes MCP servers from its own config file"))
             }
         }
 

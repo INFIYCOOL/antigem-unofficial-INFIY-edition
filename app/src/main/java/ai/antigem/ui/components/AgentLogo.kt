@@ -39,6 +39,7 @@ internal fun AgentLogo(
         }
         AgentKind.CODEX -> R.drawable.agent_logo_codex
         AgentKind.DSH -> R.drawable.agent_logo_deepseek_harness
+        AgentKind.OPENHANDS -> R.drawable.agent_logo_openhands
         AgentKind.LOCAL -> null
     }
     if (logo == null) {

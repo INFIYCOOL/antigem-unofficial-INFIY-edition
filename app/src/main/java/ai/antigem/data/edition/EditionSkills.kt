@@ -31,8 +31,8 @@ object EditionSkills {
         ),
     )
 
-    /** Agents that read a skills folder; the on-device chat has none. */
-    val AGENTS = AgentKind.entries.filter { it != AgentKind.LOCAL }
+    /** Agents that read a skills folder; the on-device chat and OpenHands (plugins only) have none. */
+    val AGENTS = AgentKind.entries.filter { it != AgentKind.LOCAL && it != AgentKind.OPENHANDS }
 
     fun skillDir(agent: AgentKind, name: String): String = when (agent) {
         AgentKind.CLAUDE -> "~/.claude/skills/$name"
@@ -40,7 +40,7 @@ object EditionSkills {
         AgentKind.OPENCODE -> "~/.config/opencode/skills/$name"
         AgentKind.CODEX -> "~/.codex/skills/$name"
         AgentKind.DSH -> "~/.dsh/skills/$name"
-        AgentKind.LOCAL -> ""
+        AgentKind.OPENHANDS, AgentKind.LOCAL -> ""
     }
 
     /** Installs every bundled skill for [agent] through the IDE bridge. Returns the file count. */

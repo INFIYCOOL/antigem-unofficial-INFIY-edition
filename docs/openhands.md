@@ -38,20 +38,31 @@ both, so a chat can be rebuilt after a restart.
 Settings live in `~/.antigem/openhands/config.json`, written `0600`: the key is never sent back to the app, only whether
 one is set.
 
-## In the app today
+## In the app
 
-The guest IDE has an **OpenHands** menu (quick commands): install, an interactive run, a headless task, the same run the
-bridge makes with your model variables, resume of the last conversation, MCP servers, the web mode, `--version` and
-`--help`.
+OpenHands is a full agent kind (`AgentKind.OPENHANDS`), next to Antigravity, Claude Code, OpenCode, Codex, DeepSeek
+Harness and the on-device models:
 
-## What a chat tab still needs
+- **Chat.** `data/agent/openhands/` holds the bridge client (`OpenHandsBridgeClient`: events WebSocket, status, config,
+  install, job, stop), the chat store (`OpenHandsChatStore`, one JSON file per chat under `files/agent/openhands/chats`),
+  the preferences (`OpenHandsPreferences`: the last chat) and the backend (`OpenHandsChatBackend`). A turn maps the
+  bridge's events to chat messages: a `message`/`action`/`observation` line becomes text or a tool card, a `text` line a
+  warning block, and `bridge_state` frames settle the turn (finished, stopped, dropped). One turn runs at a time.
+- **Settings → OpenHands** (`ui/openhands/OpenHandsSettingsScreen.kt`): the state of the install (version, installer),
+  Install/Update with the log while it runs, and the model, base URL and API key a turn uses. The key is written on the
+  server (`0600`) and only "a key is set" comes back.
+- **Everything else answers for it**: the agent picker and its logo/colour, the sidebar (rename, archive, delete),
+  home-screen shortcuts, Troubleshoot, Web Sync labels, the settings search, and the memory pages (OpenHands keeps its
+  own conversation, the app keeps none).
 
-`AgentKind` has no `OPENHANDS` yet, and that is the work:
+Three things are deliberately unlike the other CLI agents:
 
-1. `AgentKind.OPENHANDS`, then every exhaustive `when` over it (~90 arms in ~50 files: chat, Jarvis, teams, web sync,
-   backups, troubleshoot, home screen). Each arm needs a real answer, not a copy of another harness.
-2. `data/agent/openhands/`: a bridge client for the routes above, a chat backend mapping `line`/`text`/`bridge_state`
-   events to messages and tool cards, and preferences.
-3. A chat screen state (installed, outdated, offline) and a settings page reusing `/install`, `/job` and `/config`.
+- **One turn at a time, from the chat.** Headless always approves every action and cannot be told otherwise, so a turn
+  is started only by the chat on screen (`sendMessage`), stopped there, and never by a team member (Teams rejects it) or
+  a Jarvis task (it says to open the chat). That keeps a background task from running commands in a folder nobody is
+  watching.
+- **No app-side skills or MCP.** OpenHands loads skills and MCP servers from its own config; the app does not write into
+  it, and Settings → Editions skips it.
+- **No reasoning effort and no slash commands**: the CLI has neither, so the app hides both for it.
 
-The bridge side of that is already built and tested; nothing above changes its API.
+The bridge side of that is unchanged and still covered by its tests.

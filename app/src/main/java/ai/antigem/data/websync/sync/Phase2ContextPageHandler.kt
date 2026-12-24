@@ -1933,6 +1933,7 @@ class Phase2ContextPageHandler(
         AgentKind.CODEX -> "Codex"
         AgentKind.DSH -> "DeepSeek Harness"
         AgentKind.LOCAL -> "Local"
+        AgentKind.OPENHANDS -> "OpenHands"
     }
 
     private fun decodeCheckpointPath(pageId: String): String {

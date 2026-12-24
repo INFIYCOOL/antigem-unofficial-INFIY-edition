@@ -12707,7 +12707,12 @@
     "droidspaces.optSessions": "Open guest terminals",
     "droidspaces.optDisconnect": "Disconnect this guest’s IDE workspace before stopping it.",
     "droidspaces.optRestart": "Restart container",
-    "droidspaces.optRestarting": "Restarting container…"
+    "droidspaces.optRestarting": "Restarting container…",
+    "chat.viewModel.actionIsNotAvailableInOpenHands": "{action} is not available in OpenHands chats yet",
+    "settings.openHands.status": "Status",
+    "settings.openHands.installOpenHands": "Install OpenHands",
+    "settings.openHands.modelAndApiKey": "Model and API key",
+    "settings.openHands.installModelApiKey": "install, model, API key"
   },
   "notes": {
     "settings.language.aiOff": "Segmented button: the agent picks its reply language",

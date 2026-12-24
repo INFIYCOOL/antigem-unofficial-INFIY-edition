@@ -46,6 +46,7 @@ object MemberHealth {
             AgentKind.DSH -> vm.dshBackend.state.value.let { if (it.isBlocking) return Status(false, "DeepSeek Harness: ${it.label}", fixOf(it.label)) }
             AgentKind.AGY -> if (!vm.systemConnectionState.value.isHubOnline) return Status(false, "Antigravity is not reachable", Fix.OPEN_TROUBLESHOOT)
             AgentKind.LOCAL -> {}
+            AgentKind.OPENHANDS -> if (vm.openHandsBackend.state.value.isBlocking) return Status(false, "OpenHands: ${vm.openHandsBackend.state.value.label}", Fix.OPEN_TROUBLESHOOT)
         }
         // The normal DM picker can also select provider models outside the curated member list.
         val st = if (dm) Status(true, model = m.talk.model, effort = m.talk.effort) else pickModel(vm, m, agent, work)
@@ -76,6 +77,7 @@ object MemberHealth {
         AgentKind.DSH -> vm.dshBackend.availableModels.value
         AgentKind.AGY -> vm.agyBackend.enabledModels.value
         AgentKind.LOCAL -> emptyList()
+        AgentKind.OPENHANDS -> vm.openHandsBackend.availableModels.value
     }
 
     /** The thinking levels the agent offers for [model] (empty: none to choose, e.g. Antigravity and OpenCode). */
@@ -109,6 +111,7 @@ object MemberHealth {
         AgentKind.AGY -> "Antigravity"
         AgentKind.DSH -> "DeepSeek Harness"
         AgentKind.LOCAL -> "On-device"
+        AgentKind.OPENHANDS -> "OpenHands"
     }
 
     private fun fixOf(label: String): Fix {

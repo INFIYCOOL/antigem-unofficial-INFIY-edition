@@ -1,11 +1,11 @@
 {
-  "version_code": 2500000,
-  "version_name": "2.5.0",
+  "version_code": 2600000,
+  "version_name": "2.6.0",
   "min_supported_version_code": 2,
   "changelog": [
-    "Added OpenHands support. The bridge now installs and runs the OpenHands CLI (`openhands-ai`) itself: `/api/openhands/` reports the install and its version, installs it with uv, pipx or pip (the log is shown while it runs), keeps its model, base URL and key, and runs a turn with `openhands --headless --json`, streaming every line to the app. Settings stay in a file only the app can read; the key never comes back out.",
-    "The guest IDE has an OpenHands menu: install, an interactive run, a headless task, the same run the bridge makes with your model variables, resume of the last conversation, MCP servers, the web mode and the plain help.",
-    "The Go side is covered by tests: the print-line parser (JSON event versus a warning), the settings round trip (the key stays out of what the app receives), a whole turn against a stand-in CLI (lines streamed, log kept, the turn ends, a second one is refused) and the refusals (no binary, missing folder, empty task)."
+    "OpenHands is a new agent, next to Antigravity, Claude Code, OpenCode, Codex, DeepSeek Harness and the on-device models: its chats run the OpenHands CLI (`openhands-ai`) on the bridge, one turn at a time, in the chat's own folder. Its replies, tool cards and warnings stream into the chat, and its chats are listed, renamed, archived and deleted like every other agent's",
+    "Settings -> OpenHands: the state of the install (version, installer), Install/Update with the log while it runs, and the model, base URL and API key its turns use. The key stays on the server and never comes back to the phone",
+    "OpenHands has its own logo, colour, sidebar, home-screen shortcuts, Web Sync labels and settings-search entries. Teams and Jarvis tasks don't drive it (headless OpenHands approves every action, so its turns only start from its own chat); it skips skills and MCP, which it takes from its own config"
   ],
   "is_critical": false
 }

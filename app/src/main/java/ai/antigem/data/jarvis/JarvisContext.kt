@@ -73,6 +73,7 @@ internal object JarvisContext {
         AgentKind.CODEX -> "Codex"
         AgentKind.DSH -> "DeepSeek Harness"
         AgentKind.LOCAL -> "the on-device chat"
+        AgentKind.OPENHANDS -> "OpenHands"
         null -> "an agent"
     }
 }

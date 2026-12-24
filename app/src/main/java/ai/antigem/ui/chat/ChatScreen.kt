@@ -3927,6 +3927,7 @@ fun ChatScreen(
             codex = viewModel.codexBackend,
             initialCodexPage = codexSettingsPage,
             dsh = viewModel.dshBackend,
+            openHands = viewModel.openHandsBackend,
             initialDshPage = ai.antigem.ui.dsh.DshScreen.settingsPage,
             initialSection = requestedSettingsSection
                 ?: if (openOpenCodeSettings) ai.antigem.ui.settings.SettingsSection.OPENCODE
