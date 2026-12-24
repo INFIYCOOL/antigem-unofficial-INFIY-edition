@@ -105,3 +105,21 @@ Repo `INFIYCOOL/Scarletx-upstream` (main). One app from five AntiGem editions, c
   hooks, transferClient 10 min timeouts, WorkManager update check has network constraints.
 - `res/fQ` (8 MB, stored) is a gzip stream — storing is correct.
 - Releases: unofficial-2.4.1 (51,934,304 bytes, versionCode 2400100).
+
+## OpenHands support (2026-12-20, 2.5.0)
+- Repo was renamed: `INFIYCOOL/Scarletx-upstream` → `INFIYCOOL/antigem-unofficial-INFIY-edition` (GitHub redirects
+  old URLs; `gh` needs `GH_TOKEN=$GITHUB_TOKEN` exported in this container or it says "gh auth login").
+- New harness engine lives in `agy_ide_bridge/pkg/openhands` (no AgentKind yet): Manager `http.Handler` on
+  `/api/openhands/` with status/config/install/job/run/stop/sessions/log/events(WS). Config at
+  `~/.antigem/openhands/config.json` mode 0600, key never returned. Runs go to
+  `~/.antigem/openhands/runs/<id>.jsonl`.
+- The CLI: pip package `openhands-ai`; headless mode `openhands --headless --json -t "<task>"` prints one JSON object
+  per line; `--override-with-envs` takes `LLM_MODEL`/`LLM_API_KEY`/`LLM_BASE_URL`; `--resume [ID]`/`--last`;
+  `openhands mcp add`. Docs are at docs.openhands.dev/openhands/usage/cli/{headless,command-reference}.
+- Go is installable locally in the container (`curl go.dev/dl/go1.23.4...`, extracts; the module's `go 1.26.12`
+  directive auto-downloads the newer toolchain) → `go test ./pkg/openhands/` runs in seconds. **Kotlin/Android still
+  has no local toolchain**; the only compile check is the GHA `assembleRelease` (~15 min), which does NOT compile
+  `src/test`.
+- Guest IDE menu: `data/ide/OpenHandsExamples.kt` + `QuickCategory.openhands`; every default category id must be in
+  `QuickAliases.builtins` (QuickCommandsTest asserts it); QuickArchiveTest lists the builtin example groups explicitly.
+- A chat tab still needs `AgentKind.OPENHANDS` + ~90 exhaustive `when` arms in ~50 files (~164 refs to AgentKind.DSH).
