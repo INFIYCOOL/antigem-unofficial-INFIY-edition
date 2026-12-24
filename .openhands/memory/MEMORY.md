@@ -164,3 +164,10 @@ Repo `INFIYCOOL/Scarletx-upstream` (main). One app from five AntiGem editions, c
   (shebang = interpreter) plus `Manager.DriverPath` pointed at a fake driver.
 - Don't run `go test ./pkg/openhands/` with `~/.local/bin` on PATH: `BinPath()` falls back to LookPath and the real CLI
   leaks into tests (`TestStartRefusesWhatCannotWork` then finds a binary).
+- Published `unofficial-2.6.0` (2026-12-24): asset `antiGem-unofficial-2.6.0-chroot-release.apk`, 51,979,829 B,
+  versionCode 2600000, V2 cert `192cff9e…04f4` (official key → installs over 2.5.0/2.4.x). Release builds come from
+  `gh workflow run build-unified.yml -f variant=release` (~13 min, artifact `antigem-unified-chroot-release`, ~52 MB);
+  a `push` run builds the **debug** variant (~99 MB, a different cert `f4529dd2…` — never publish that one).
+- The guest IDE's OpenHands menu and `docs/openhands.md` once listed CLI flags that do not exist (`--headless`,
+  `--json`, `--always-approve`, `mcp`, `web`, `--version`); both now describe the TUI (`openhands`, `--resume <id>`,
+  `serve`) plus the app's driver for a one-shot task.
