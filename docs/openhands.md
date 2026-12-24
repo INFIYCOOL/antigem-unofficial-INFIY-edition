@@ -5,7 +5,13 @@ in place, and what a chat tab for it would still need.
 
 ## What runs
 
-The bridge owns the CLI: it installs it, remembers the model it should use, and runs its headless mode.
+The bridge owns the install: it puts the CLI on the machine (`openhands`, from PyPI), remembers the model it should
+use, and runs turns itself.
+
+The `openhands` command is a terminal UI and has no headless one-shot mode, so a turn does not go through it: the bridge
+writes `~/.antigem/openhands/driver.py` (embedded in the binary) and runs it with the Python the CLI was installed
+into, found from the CLI's own shebang. The driver drives the OpenHands SDK that ships with `openhands-ai` — `LLM`,
+`Agent` with the default tools, `Conversation` — and prints one JSON object per line for the app.
 
 ```
 GET  /api/openhands/status            installed, version, python, installer, running turn, settings
@@ -23,13 +29,12 @@ GET  /api/openhands/events            WebSocket: each line as it prints, plus br
 A turn is:
 
 ```
-openhands --headless --json --override-with-envs --exit-without-confirmation -t "<the message>"
+<python the CLI uses> ~/.antigem/openhands/driver.py -t "<the message>" --cwd "<the chat's folder>"
 ```
 
-with `LLM_MODEL`, `LLM_API_KEY` and `LLM_BASE_URL` in its environment (that is what `--override-with-envs` reads), the
-working folder set to the project, and its own process group so stopping it stops every command it started. Headless
-always approves every action — the CLI documents that it cannot be changed — so the working folder is the project the
-user opened and never the phone at large.
+with `LLM_MODEL`, `LLM_API_KEY` and `LLM_BASE_URL` in its environment, the working folder set to the project, and its
+own process group so stopping it stops every command it started. A run approves every action (nobody is in front of the
+phone to confirm them), so the working folder is the project the user opened and never the phone at large.
 
 Every printed line is kept: a JSON object (an action, an observation, a message) is sent as a `line` event with its own
 `type` and `action` lifted out; anything else (a warning, a traceback) is sent as a `text` event. The log on disk keeps
