@@ -24,8 +24,11 @@ Repo `INFIYCOOL/Scarletx-upstream` (main). One app from five AntiGem editions, c
   that way or the CI checkout needs submodules.
 
 ## Environment quirks
-- The sandbox loses the JDK/Android SDK after a session restart (`/usr/lib/jvm/*`, `/opt/android-sdk`
-  disappear) — do not plan on local Gradle builds; use GitHub Actions.
+- Local toolchain IS installable and worth it (2026-12-24): OpenJDK 21 at `/usr/lib/jvm/java-21-openjdk-amd64`,
+  Android SDK at `/workspace/toolchain/android-sdk` (build-tools 37.0.0, platform android-37.1), Go at
+  `/workspace/toolchain/go`. With `local.properties` (`sdk.dir=…`) `./gradlew :app:compileDebugKotlin` runs in
+  ~2–4 min after the first build — far cheaper than a 15 min CI cycle. Set JAVA_HOME/ANDROID_HOME/ANDROID_SDK_ROOT
+  and put go on PATH (the `:app:buildAgyIdeBridge` task needs it).
 - GitHub App token lacks `administration: write`: repo rename (PATCH /repos) returns 403, and
   `create-repo` 403s. Secrets API is 403 too, so secret presence can only be inferred from run logs.
 
@@ -123,3 +126,21 @@ Repo `INFIYCOOL/Scarletx-upstream` (main). One app from five AntiGem editions, c
 - Guest IDE menu: `data/ide/OpenHandsExamples.kt` + `QuickCategory.openhands`; every default category id must be in
   `QuickAliases.builtins` (QuickCommandsTest asserts it); QuickArchiveTest lists the builtin example groups explicitly.
 - A chat tab still needs `AgentKind.OPENHANDS` + ~90 exhaustive `when` arms in ~50 files (~164 refs to AgentKind.DSH).
+
+## OpenHands agent in the app (2.6.0, 2026-12-24)
+- `AgentKind.OPENHANDS` is complete end to end: `data/agent/openhands/` (bridge client, chat store, preferences,
+  backend), `ui/openhands/OpenHandsSettingsScreen.kt`, SettingsSection.OPENHANDS, logo `res/drawable/agent_logo_openhands.xml`
+  (dark tile + amber `>_`), `OpenHandsAccent = 0xFFF59E0B`, "OpenHands" labels everywhere.
+- Deliberate limits: no Teams members, no Jarvis tasks, no app-side skills folder, no MCP writing, no effort picker,
+  no slash commands (headless OpenHands auto-approves every action, one turn at a time from its own chat).
+- Push quirk: `origin`'s old URL embeds a dead `ghu_…` token → git asks for a password and hangs. Fix with
+  `git remote set-url origin https://x-access-token:$GITHUB_TOKEN@github.com/INFIYCOOL/antigem-unofficial-INFIY-edition.git`
+  plus `GIT_TERMINAL_PROMPT=0`.
+- Release: `gh workflow run build-unified.yml -f variant=release --repo INFIYCOOL/antigem-unofficial-INFIY-edition`
+  (~12 min). Verify: log line `V2 Signer: certificate SHA-256 digest: 192cff9e…04f4` + `versionCode` from aapt2 on the
+  downloaded artifact; copy to `~/work/`.
+- Gotchas: `:app:generateSettingsIndex` fails the build unless every `searchableSetting(...)` title is an `L.settings.*`
+  accessor; `en.json` is `{"strings": {…}}` with flat dotted keys (add keys there, formatted `indent=2`), and accessors
+  appear at `L.<path>` after the next `generateStrings` run.
+- Pre-existing test failures on this branch (verified on `bd59beb6` without the change): `CodexTranscriptTest`
+  (fixtures absent) and `QuickArchiveTest` — 18 failures baseline, don't chase them as regressions.
