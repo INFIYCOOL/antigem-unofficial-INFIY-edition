@@ -116,9 +116,11 @@ Repo `INFIYCOOL/Scarletx-upstream` (main). One app from five AntiGem editions, c
   `/api/openhands/` with status/config/install/job/run/stop/sessions/log/events(WS). Config at
   `~/.antigem/openhands/config.json` mode 0600, key never returned. Runs go to
   `~/.antigem/openhands/runs/<id>.jsonl`.
-- The CLI: PyPI package `openhands` (`openhands-ai` is the agent library and ships no `openhands` binary); headless mode `openhands --headless --json -t "<task>"` prints one JSON object
-  per line; `--override-with-envs` takes `LLM_MODEL`/`LLM_API_KEY`/`LLM_BASE_URL`; `--resume [ID]`/`--last`;
-  `openhands mcp add`. Docs are at docs.openhands.dev/openhands/usage/cli/{headless,command-reference}.
+- The CLI: PyPI package `openhands` (`openhands-ai` is the agent library and ships no `openhands` binary). **There is
+  no headless mode**: `openhands` is a TUI (`openhands` = terminal UI, `--resume <id>`, `openhands serve` = Docker
+  GUI); `--headless/--json/--version/--override-with-envs` do not exist (argparse errors, 2026-12-24). Headless turns
+  must drive the **OpenHands SDK** (`openhands.sdk` 1.2.0: `LLM/Agent/Conversation(workspace=…, callbacks=…,
+  visualizer=None)`, `get_default_tools()` from `openhands.tools.preset.default`).
 - Go is installable locally in the container (`curl go.dev/dl/go1.23.4...`, extracts; the module's `go 1.26.12`
   directive auto-downloads the newer toolchain) → `go test ./pkg/openhands/` runs in seconds. **Kotlin/Android still
   has no local toolchain**; the only compile check is the GHA `assembleRelease` (~15 min), which does NOT compile
@@ -144,3 +146,21 @@ Repo `INFIYCOOL/Scarletx-upstream` (main). One app from five AntiGem editions, c
   appear at `L.<path>` after the next `generateStrings` run.
 - Pre-existing test failures on this branch (verified on `bd59beb6` without the change): `CodexTranscriptTest`
   (fixtures absent) and `QuickArchiveTest` — 18 failures baseline, don't chase them as regressions.
+
+## OpenHands turns actually run (2.6.0, 2026-12-24, later)
+- `agy_ide_bridge/pkg/openhands/driver.py` (embedded via `//go:embed`) drives one turn with the SDK and prints the
+  app's contract: `{"type":"action","action":<tool>,"args":{…},"message":…}` / `{"type":"observation",…,"extras":
+  {"exit_code":…}}` / `{"type":"message","role":"assistant","message":…}` (also emitted for a `finish` observation).
+  `Manager.Start` runs `<interpreter> driver.py -t <task> --cwd <folder>`; the interpreter comes from the CLI's
+  shebang (`Interpreter()`), so uv/pipx/pip --user installs all work.
+- SDK quirks learned the hard way: pass `visualizer=None` (the default visualizer prints to stdout and corrupts the
+  JSON lines), quiet `logging.getLogger("openhands")` + `warnings.filterwarnings("ignore", UserWarning)` (litellm
+  cost-map warnings land on stderr and render as chat noise), and `TerminalTool` auto-picks **tmux** — a broken tmux
+  (`tmux -V` works but sessions die) fails conversation creation, so test with a fake `tmux` first on `PATH`.
+- Runtime check recipe (no cloud key): a 60-line fake OpenAI server (`/workspace/toolchain/fake_llm.py`, answers every
+  chat with a `finish` tool call) + `LLM_MODEL=openai/fake LLM_BASE_URL=http://127.0.0.1:8123/v1`; the driver then
+  runs the real agent loop and the bridge streams action/observation/message + `bridge_state done`.
+- Go tests now cover the installer package name (`TestInstallCommandUsesTheCLIPackage`) and use a Python fake CLI
+  (shebang = interpreter) plus `Manager.DriverPath` pointed at a fake driver.
+- Don't run `go test ./pkg/openhands/` with `~/.local/bin` on PATH: `BinPath()` falls back to LookPath and the real CLI
+  leaks into tests (`TestStartRefusesWhatCannotWork` then finds a binary).

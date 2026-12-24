@@ -603,11 +603,11 @@ class OpenHandsChatBackend(
     )
 
     private fun toolTypeOf(action: String): ToolType = when (action.lowercase()) {
-        "run", "bash" -> ToolType.BASH
-        "read" -> ToolType.VIEW_FILE
+        "terminal", "bash", "run" -> ToolType.BASH
+        "file_editor", "read" -> ToolType.VIEW_FILE
         "write", "edit", "str_replace", "apply_patch" -> ToolType.EDIT_FILE
-        "browse", "read_url" -> ToolType.READ_URL
-        "think" -> ToolType.SYSTEM_NOTIFICATION
+        "browser_tool_set", "browse", "read_url" -> ToolType.READ_URL
+        "think", "task_tracker", "finish" -> ToolType.SYSTEM_NOTIFICATION
         else -> ToolType.UNKNOWN
     }
 
