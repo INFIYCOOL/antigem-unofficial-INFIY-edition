@@ -4,6 +4,7 @@
   "min_supported_version_code": 2,
   "changelog": [
     "The agent bridge is now upstream's (3.0.0-beta.6): a QUIC/WebRTC transport for the phone, netcap and MCP fixes, Claude's live session view, and the newer Claude/Codex/OpenCode handlers - this fork's own additions (the OpenHands client, the guest probe, the editor routes) are kept on top of it",
+    "Markdown: a bare http(s) link now stops at CJK text, fullwidth punctuation and emphasis markers instead of swallowing the rest of the line (upstream #431)",
     "Chat: an empty inline LaTeX expression no longer crashes the message that contains it",
     "OpenCode: a preview-cut tool screenshot stays loadable after its session is trimmed, instead of latching an error card on every later render",
     "Plugins: MCP schemas refresh after an update, and an approval error now says which tool and server it came from",
