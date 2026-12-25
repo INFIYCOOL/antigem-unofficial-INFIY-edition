@@ -171,3 +171,21 @@ Repo `INFIYCOOL/Scarletx-upstream` (main). One app from five AntiGem editions, c
 - The guest IDE's OpenHands menu and `docs/openhands.md` once listed CLI flags that do not exist (`--headless`,
   `--json`, `--always-approve`, `mcp`, `web`, `--version`); both now describe the TUI (`openhands`, `--resume <id>`,
   `serve`) plus the app's driver for a one-shot task.
+
+## Runtime tests for the OpenHands chat (2.6.1, 2026-12-25)
+- `app/src/test/.../openhands/TestBridgeServer.kt` is a real socket server (HTTP + one hand-rolled WebSocket) with
+  `answers[path]`, `seen` (method/path/body), `push(vararg frames)`, `awaitSocket()`. `push` validates every frame is a
+  JSON object (a bad frame is silently dropped by the client, which once cost an hour of debugging) and writes to every
+  live socket, queueing frames until one connects. Always `server.awaitSocket()` before `push`.
+- Kotlin raw-string gotcha when building frame JSON: `"""…,"action":"x",""" + """"data":{…}"""` is valid (3 closing
+  quotes), but `,"""" +` (4) yields `,""data"` → invalid JSON, dropped with no error.
+- `await` helpers must not be `block()?.let { return it }` for a `Boolean` condition: `false` is non-null, so the wait
+  returns on the first poll. Keep two helpers (`await {}` for booleans, `awaitValue {}` for objects).
+- `OpenHandsBridgeClient` now takes `bridgeUrl: () -> String`, `http` and `ws` clients so tests point it at the server;
+  `OpenHandsChatBackend` takes the client, so no bridge singleton is involved.
+- Robolectric 4.14.1 + `testOptions.unitTests.all { it.systemProperty(...) }`; android-all jars must be pre-fetched into
+  `ROBOLECTRIC_DEPENDENCY_DIR` when Maven Central throttles (429).
+- The chat's save is asynchronous (`backendScope.launch` + `Dispatchers.IO`), so a test must wait for the saved copy that
+  contains the turn's card, not just for `isStreaming == false`.
+- `sendMessage` now refuses in every `OpenHandsState.isBlocking` state with `state.advice`; `toolTypeOf` maps the SDK's
+  tool names plus aliases (str_replace_editor, execute_bash, read_file, …) to card kinds.
