@@ -23,6 +23,7 @@ import android.util.Log
 import androidx.annotation.RequiresApi
 import ai.antigem.data.adb.DeviceAccess
 import ai.antigem.data.adb.ShizukuShell
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -108,6 +109,7 @@ object VScreen {
     private val startLock = Mutex()
 
     @Volatile private var helper: IBinder? = null
+    @Volatile private var helperViaShizukuUserService = false
     /** Linked to death by the helper: when AntiGem dies, the helper releases the display and exits. */
     private val appToken = Binder()
     @Volatile private var pending: Pair<String, CompletableDeferred<IBinder>>? = null
@@ -253,14 +255,15 @@ object VScreen {
     }
 
     private suspend fun cleanUp(message: String?) = withContext(Dispatchers.IO) {
-        val mode = _state.value.mode
         val b = helper
+        val viaShizukuUserService = helperViaShizukuUserService
         helper = null
+        helperViaShizukuUserService = false
         idleJob?.cancel(); idleJob = null
         unwatchDisplay()
         if (b != null) {
             runCatching { call(b, VScreenService.TRANSACTION_RELEASE) {} }
-            if (mode == DeviceAccess.Mode.SHIZUKU) ShizukuShell.stopVScreenHelper()
+            if (viaShizukuUserService) ShizukuShell.stopVScreenHelper()
             else runCatching { call(b, VScreenService.TRANSACTION_EXIT) {} }
         }
         closeReader()
@@ -277,8 +280,29 @@ object VScreen {
     }
 
     private suspend fun startHelper(mode: DeviceAccess.Mode): IBinder = when (mode) {
-        DeviceAccess.Mode.SHIZUKU -> ShizukuShell.bindVScreenHelper()
-        DeviceAccess.Mode.ADB, DeviceAccess.Mode.ROOT -> startByCommand(mode)
+        DeviceAccess.Mode.SHIZUKU -> {
+            if (ShizukuShell.usingRemoteProcess) {
+                helperViaShizukuUserService = false
+                startByCommand(mode)
+            } else {
+                try {
+                    ShizukuShell.bindVScreenHelper().also { helperViaShizukuUserService = true }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // On ROMs where Shizuku's UserService starter crashes (e.g. Transsion OS + Shizuku 13.6.0),
+                    // launch VScreenMain via app_process through Shizuku's remote process fallback instead.
+                    if (!ShizukuShell.enableRemoteProcessIfSupported()) throw e
+                    Log.w(TAG, "Shizuku user service failed (${e.message}); starting virtual screen via app_process")
+                    helperViaShizukuUserService = false
+                    startByCommand(mode)
+                }
+            }
+        }
+        DeviceAccess.Mode.ADB, DeviceAccess.Mode.ROOT -> {
+            helperViaShizukuUserService = false
+            startByCommand(mode)
+        }
     }
 
     /** ADB / root: starts [VScreenMain] with app_process from this APK; it hands its binder to [VScreenBinderProvider]. */
