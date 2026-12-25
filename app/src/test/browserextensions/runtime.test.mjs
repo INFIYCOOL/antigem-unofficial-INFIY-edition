@@ -114,6 +114,74 @@ test('separate MCP servers isolate lists and calls, including identical tool nam
   await host.unload('instagram');assert.equal((await rpc('instagram','tools/list')).status,404);assert.equal((await rpc(ext.id,'tools/list')).body.result.tools.length,1);
   await host.loadExtension(other);assert.equal((await rpc('instagram','tools/list')).body.result.tools.length,2);
 });
+test('a connected MCP client sees the updated schema after a worker replacement', async t => {
+  const { host, ext, dir } = await fixture(t);
+  host.options.deviceId = 'test-device';
+  host.options.hostPort = 0;
+  host.browser.poll = async () => {};
+  await host.startHttp();
+
+  const mcpUrl = host.baseUrl + '/mcp?extension=' + ext.id;
+  const headers = { 'X-Device-Id': 'test-device' };
+  const rpc = async (method, params) => {
+    const response = await fetch(mcpUrl, {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params })
+    });
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  const manifestPath = path.join(dir, 'manifest.json');
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  const useMinimumLength = minLength => {
+    manifest.mcp_tools[0].inputSchema.properties = { query: { type: 'string', minLength } };
+    fs.writeFileSync(manifestPath, JSON.stringify(manifest));
+  };
+  useMinimumLength(8);
+  await host.reload(ext.id);
+
+  const initialized = await rpc('initialize', { protocolVersion: '2025-11-25' });
+  assert.equal(initialized.result.capabilities.tools.listChanged, true);
+  const getMinimumLength = async () => (await rpc('tools/list')).result.tools[0].inputSchema.properties.query.minLength;
+  assert.equal(await getMinimumLength(), 8);
+
+  const stream = await fetch(mcpUrl, {
+    headers: { ...headers, Accept: 'text/event-stream' },
+    signal: AbortSignal.timeout(5000)
+  });
+  assert.equal(stream.status, 200);
+  assert.match(stream.headers.get('content-type'), /^text\/event-stream/);
+  const reader = stream.body.getReader();
+  try {
+    manifest.version = '2';
+    useMinimumLength(6);
+    // The Android install path unloads the old worker and loads the replacement over HTTP.
+    const replaceWorker = async (action, body) => {
+      const response = await fetch(host.baseUrl + '/extension/' + action, {
+        method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+      });
+      assert.equal(response.status, 200);
+      await response.json();
+    };
+    await replaceWorker('unload', { id: ext.id });
+    await replaceWorker('load', { dir });
+
+    const decoder = new TextDecoder();
+    let events = '';
+    let event;
+    while (!event) {
+      const { value, done } = await reader.read();
+      assert.equal(done, false);
+      events += decoder.decode(value, { stream: true });
+      event = /^data: (.+)\n\n/m.exec(events);
+    }
+    assert.deepEqual(JSON.parse(event[1]), { jsonrpc: '2.0', method: 'notifications/tools/list_changed' });
+    assert.equal(await getMinimumLength(), 6);
+  } finally {
+    await reader.cancel();
+  }
+});
 test('extension UI is unavailable while content events and resource files still work',async t=>{
   const {host,ext,dir}=await fixture(t);
   host.options.deviceId='test-device';host.options.hostPort=0;host.browser.poll=async()=>{};await host.startHttp();

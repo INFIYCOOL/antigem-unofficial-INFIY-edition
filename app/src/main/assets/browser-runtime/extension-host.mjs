@@ -12,6 +12,8 @@ import { BrowserAPI, matches, safeFile } from './browser-api.mjs';
 import { SKILL_TOOL_NAMES, listSkills, skillTools, callSkillTool, skillInstructions } from './skills.mjs';
 
 const ROOT = path.join(homedir(), 'extensions');
+const MCP_PROTOCOL_VERSIONS = new Set(['2024-11-05', '2025-03-26', '2025-06-18', '2025-11-25']);
+const MCP_TOOLS_CHANGED_EVENT = 'event: message\ndata: {"jsonrpc":"2.0","method":"notifications/tools/list_changed"}\n\n';
 const json = value => JSON.parse(JSON.stringify(value));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const mime = name => ({ '.html':'text/html; charset=utf-8', '.js':'text/javascript', '.mjs':'text/javascript', '.css':'text/css', '.json':'application/json', '.png':'image/png', '.svg':'image/svg+xml', '.jpg':'image/jpeg', '.woff2':'font/woff2' }[path.extname(name)] || 'application/octet-stream');
@@ -19,6 +21,7 @@ export class ExtensionHost {
   constructor(options = {}) {
     this.options = { bridgeUrl: process.env.AGY_BRIDGE_URL || 'http://127.0.0.1:8765', deviceId: process.env.AGY_DEVICE_ID || process.env.DEVICE_ID || '', root: ROOT, hostPort: 8865, ...options };
     this.logs = []; this.extensions = new Map(); this.toolRegistry = new Map(); this.contexts = new Map(); this.pendingMessages = new Map(); this.ports = new Map();
+    this.mcpToolStreams = new Map();
     this.browser = new BrowserAPI(this); this.sequence = 0; this.downloads = new Map(); this.downloadCounter = 0; this.closed = false; this.polling = false; this.disabledIds = new Set();
     this.stateRoot = options.stateRoot || path.join(this.options.root, '.antigem-state'); this.server = null;
   }
@@ -101,8 +104,11 @@ export class ExtensionHost {
       if (!state.version || state.version !== manifest.version) this.send(ctx, 'runtime.onInstalled', [{ reason: !state.version ? 'install' : 'update', previousVersion: state.version }]);
       this.send(ctx, 'runtime.onStartup');
       for (const alarm of state.alarms || []) this.createAlarm(ext, alarm.name, { when: alarm.scheduledTime, periodInMinutes: alarm.periodInMinutes });
-      this.saveState(ext); console.error(`[ExtensionHost] Loaded ${manifest.name || id} (${(manifest.mcp_tools || []).length} tools)`); return ext;
+      this.saveState(ext);
     } catch (error) { this.recordLog(id,'error',[error]);this.extensions.delete(id); for(const [key,entry] of this.toolRegistry)if(entry.extension===ext)this.toolRegistry.delete(key);for(const alarm of ext.alarms.values())clearTimeout(alarm.timer);this.dropContext(ctx);throw new Error(`Failed to load ${id}: ${error.message}`); }
+    this.notifyMcpToolsChanged(id);
+    console.error(`[ExtensionHost] Loaded ${manifest.name || id} (${(manifest.mcp_tools || []).length} tools)`);
+    return ext;
   }
   async loadAllExtensions(root = this.options.root) {
     let disabled = []; try { disabled = JSON.parse(fs.readFileSync(path.join(root, 'extensions.json'), 'utf8')).disabled || []; } catch {}
@@ -246,12 +252,38 @@ export class ExtensionHost {
   // Skill tools are added to every extension that has skills/*.md; a tool the extension declares itself takes precedence.
   skillTools(extensionId) { const ext = extensionId === undefined ? null : this.extensions.get(extensionId); if (!ext?.enabled) return []; try { const skills = listSkills(ext.dir); return skills.length ? skillTools(skills) : []; } catch (e) { console.error(`[${extensionId}] skills: ${e.message}`); return []; } }
   async callTool(name, args = {}, extensionId) { if (SKILL_TOOL_NAMES.includes(name) && !this.toolRegistry.has(JSON.stringify([extensionId, name])) && this.skillTools(extensionId).length) return callSkillTool(this.extensions.get(extensionId).dir, name, args); const entry = this.toolRegistry.get(JSON.stringify([extensionId, name])); if (!entry?.extension.enabled) throw new Error(`Tool not found in extension ${extensionId || '(not selected)'}: ${name}`); const caller = this.context(entry.extension, 'mcp'); try { return await this.message(caller, { type: 'mcp_tool_call', tool: name, args }, { extensionId: entry.extension.id }); } finally { this.dropContext(caller); } }
-  async mcp(request, extensionId) {
+  openMcpToolStream(extensionId, res) {
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' });
+    this.mcpToolStreams.set(res, extensionId);
+    const heartbeat = setInterval(() => {
+      if (!res.write(': keep-alive\n\n')) res.destroy();
+    }, 25000);
+    res.once('close', () => {
+      clearInterval(heartbeat);
+      this.mcpToolStreams.delete(res);
+    });
+    res.write(': connected\n\n');
+  }
+  notifyMcpToolsChanged(extensionId) {
+    for (const [res, id] of this.mcpToolStreams) {
+      if (id !== extensionId || res.destroyed || res.writableEnded) continue;
+      if (!res.write(MCP_TOOLS_CHANGED_EVENT)) res.destroy();
+    }
+  }
+  async mcp(request, extensionId, { toolChanges = false } = {}) {
     const { id, method, params } = request; const respond = result => ({ jsonrpc: '2.0', id, result });
     if (id === undefined) return null;
     const ext = this.extensions.get(extensionId);
     if (!ext?.enabled) return { jsonrpc: '2.0', id, error: { code: -32602, message: 'Select an enabled extension for this MCP server' } };
-    if (method === 'initialize') return respond({ protocolVersion: params?.protocolVersion || '2024-11-05', capabilities: { tools: {} }, serverInfo: { name: ext.id, version: ext.manifest.version || '1.0.0' }, instructions: (() => { try { return skillInstructions(ext.manifest.name || ext.id, listSkills(ext.dir)); } catch { return undefined; } })() });
+    if (method === 'initialize') {
+      const requestedVersion = params?.protocolVersion || '2024-11-05';
+      return respond({
+        protocolVersion: MCP_PROTOCOL_VERSIONS.has(requestedVersion) ? requestedVersion : '2025-11-25',
+        capabilities: { tools: toolChanges ? { listChanged: true } : {} },
+        serverInfo: { name: ext.id, version: ext.manifest.version || '1.0.0' },
+        instructions: (() => { try { return skillInstructions(ext.manifest.name || ext.id, listSkills(ext.dir)); } catch { return undefined; } })()
+      });
+    }
     if (method === 'ping') return respond({});
     if (method === 'tools/list') return respond({ tools: this.listTools(extensionId) });
     if (method === 'tools/call') { try { const value = await this.callTool(params?.name, params?.arguments || {}, extensionId); return respond(value?.content && Array.isArray(value.content) ? value : { content: [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value ?? null, null, 2) }] }); } catch (error) { return respond({ isError: true, content: [{ type: 'text', text: error.message }] }); } }
@@ -282,11 +314,19 @@ export class ExtensionHost {
     if (url.pathname === '/tab/release' && native) { const tab = (await this.browser.tabs()).find(t => this.browser.native(t.id) === data.nativeId); if (tab) this.browser.release(tab.id); return send({ success: true }); }
     if (url.pathname === '/tab/prepare' && native) { const tab = (await this.browser.tabs()).find(t => this.browser.native(t.id) === data.nativeId); if (!tab) throw new Error('Tab not found'); await this.prepareTab(tab); return send({ success: true }); }
     if (url.pathname === '/mcp' && native) {
-      if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return send({ error: 'Use POST for MCP requests' }, 405); }
+      const acceptsEvents = /(?:^|,)\s*text\/event-stream\s*(?:;|,|$)/i.test(req.headers.accept || '');
+      if (req.method !== 'POST' && !(req.method === 'GET' && acceptsEvents)) {
+        res.setHeader('Allow', 'GET, POST');
+        return send({ error: 'Use POST for MCP requests or GET with Accept: text/event-stream for notifications' }, 405);
+      }
       const extensionId = url.searchParams.get('extension');
       if (!extensionId) return send({ error: 'Select one extension using ?extension=EXTENSION_ID' }, 400);
       if (!this.extensions.get(extensionId)?.enabled) return send({ error: 'Extension is disabled or not loaded' }, 404);
-      const response = await this.mcp(data, extensionId);
+      if (req.method === 'GET') {
+        if (req.headers.origin && req.headers.origin !== this.baseUrl) return send({ error: 'Invalid origin' }, 403);
+        return this.openMcpToolStream(extensionId, res);
+      }
+      const response = await this.mcp(data, extensionId, { toolChanges: acceptsEvents });
       if (response === null) { res.writeHead(202, { 'Cache-Control': 'no-store' }); res.end(); return; }
       return send(response);
     }
@@ -300,7 +340,19 @@ export class ExtensionHost {
     if (url.pathname === '/events' && validContext) { const after = Number(url.searchParams.get('after') || 0); ctx.events = ctx.events.filter(e => e.seq > after); if (!ctx.events.length) await new Promise(resolve => { let timer; const done = () => { clearTimeout(timer); ctx.waiters.delete(done); res.off('close', done); resolve(); }; timer = setTimeout(done, 20000); ctx.waiters.add(done); res.once('close', done); }); if (!res.destroyed) return send(ctx.events); return; }
     send({ error: 'Not found' }, 404);
   }
-  async close() { this.closed = true; clearInterval(this.pollTimer); for (const ext of [...this.extensions.values()]) await this.unload(ext.id); this.browser.close(); for (const p of this.pendingMessages.values()) { clearTimeout(p.timer); p.reject(new Error('Extension host closed')); } this.server?.closeAllConnections?.(); await new Promise(resolve => this.server ? this.server.close(resolve) : resolve()); }
+  async close() {
+    this.closed = true;
+    clearInterval(this.pollTimer);
+    for (const res of this.mcpToolStreams.keys()) res.destroy();
+    for (const ext of [...this.extensions.values()]) await this.unload(ext.id);
+    this.browser.close();
+    for (const pending of this.pendingMessages.values()) {
+      clearTimeout(pending.timer);
+      pending.reject(new Error('Extension host closed'));
+    }
+    this.server?.closeAllConnections?.();
+    await new Promise(resolve => this.server ? this.server.close(resolve) : resolve());
+  }
 }
 
 async function stdio(handle) {
