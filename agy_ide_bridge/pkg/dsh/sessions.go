@@ -416,10 +416,10 @@ type Transcript struct {
 	Session  string            `json:"session"`
 	Header   json.RawMessage   `json:"header,omitempty"`
 	Events   []json.RawMessage `json:"events"`
-	HasMore  bool              `json:"has_more"` // older events exist before the first one returned
+	HasMore  bool              `json:"has_more"` // more events in the requested paging direction
 	FirstSeq int64             `json:"first_seq"`
 	LastSeq  int64             `json:"last_seq"`
-	Turns    int               `json:"turns"` // turns in the whole log
+	Turns    int               `json:"turns"` // turns scanned in the log
 }
 
 type logEvent struct {
@@ -431,7 +431,7 @@ type logEvent struct {
 // ReadTranscript reads a chat's log once and returns, without what the app never shows:
 //   - tail > 0: the last tail turns (before beforeSeq when it is ≥ 0), for opening long chats page by page; with
 //     maxBytes > 0 fewer when they would be bigger than that (the newest of them always comes);
-//   - afterSeq ≥ 0: the events after afterSeq (catching up after a reconnect);
+//   - afterSeq ≥ 0: the events after afterSeq (catching up after a reconnect), up to maxBytes when positive;
 //   - otherwise every event.
 func (m *Manager) ReadTranscript(ctx context.Context, id string, tail, maxBytes int, beforeSeq, afterSeq int64) (*Transcript, error) {
 	return m.readTranscript(ctx, id, tail, maxBytes, beforeSeq, afterSeq, false)
@@ -507,6 +507,12 @@ func (m *Manager) readTranscript(ctx context.Context, id string, tail, maxBytes 
 		}
 		if head.Type == "assistant/message" || head.Type == "assistant/attempt" {
 			line = stripEventStream(line)
+		}
+		// A reconnect reads forward. Stop before the next event so the
+		// client can resume from the last sequence in this page.
+		if afterSeq >= 0 && maxBytes > 0 && len(events) > 0 && size+len(line) > maxBytes {
+			t.HasMore = true
+			return false
 		}
 		size += len(line)
 		for paged && starts > 1 && (starts > tail || (maxBytes > 0 && size > maxBytes)) {

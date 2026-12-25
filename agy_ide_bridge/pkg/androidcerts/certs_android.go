@@ -14,7 +14,7 @@ import (
 //     Linux build (x86_64) gets roots at all (it looks in /etc/ssl, which Android does not have)
 //   - curl, git, pip, Codex and other OpenSSL/Termux programs: the bundle they already read by default
 //   - Node and Bun (Claude Code, OpenCode): ignore the variable, they carry their own roots
-func init() {
+func Configure() {
 	if os.Getenv("SSL_CERT_FILE") != "" {
 		return
 	}

@@ -24,7 +24,7 @@ import (
 )
 
 // Installing Codex from the app:
-//   - native Termux: the Termux package (`pkg install codex`), a normal Android build kept up to date by Termux;
+//   - native Termux: the Termux package and its OpenSSL runtime (`pkg install openssl codex`);
 //   - Linux (the phone's rooted Ubuntu chroot, a server) and macOS: Codex's own installer
 //     (chatgpt.com/codex/install.sh). It installs the whole package (codex, its ripgrep, its bwrap sandbox, the exec
 //     server, the code-mode host) into ~/.codex/packages/standalone with ~/.local/bin/codex linked to it (on macOS
@@ -224,15 +224,11 @@ func (m *Manager) runLoggedEnv(ctx context.Context, j *installJob, env []string,
 }
 
 func (m *Manager) installTermuxPackage(ctx context.Context, j *installJob) error {
-	bin := filepath.Join(m.termuxPrefix(), "bin", "pkg")
-	if _, err := os.Stat(bin); err != nil {
-		bin = filepath.Join(m.termuxPrefix(), "bin", "apt-get")
-		if err := m.runLogged(ctx, j, bin, "update"); err != nil {
-			return err
-		}
-	}
-	// installing an installed package upgrades it to the newest version
-	return m.runLogged(ctx, j, bin, "install", "-y", "codex")
+	// Codex's unversioned openssl dependency can leave an older libssl installed
+	// when the binary needs a new major version. Request both in one transaction.
+	return cliutil.InstallTermuxPackages(m.termuxPrefix(), func(bin string, args ...string) error {
+		return m.runLogged(ctx, j, bin, args...)
+	}, "openssl", "codex")
 }
 
 // afterInstall forgets the cached version and restarts a running app-server on its next use.

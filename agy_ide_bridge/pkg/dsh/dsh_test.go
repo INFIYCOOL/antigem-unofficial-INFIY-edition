@@ -699,6 +699,17 @@ func TestReadTranscriptPages(t *testing.T) {
 	if after.FirstSeq != 22 || after.LastSeq != 24 {
 		t.Fatalf("after_seq 20: %d..%d", after.FirstSeq, after.LastSeq)
 	}
+	cursor := int64(20)
+	for i, want := range after.Events {
+		page, err := m.ReadTranscript(context.Background(), id, 0, 1, -1, cursor)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(page.Events) != 1 || !bytes.Equal(page.Events[0], want) || page.LastSeq <= cursor || page.HasMore != (i < len(after.Events)-1) {
+			t.Fatalf("catch-up page after %d: %d..%d, events=%d, more=%v", cursor, page.FirstSeq, page.LastSeq, len(page.Events), page.HasMore)
+		}
+		cursor = page.LastSeq
+	}
 	if _, err := m.ReadTranscript(context.Background(), "session-nope", 0, 0, -1, -1); err == nil {
 		t.Fatal("unknown chat")
 	}

@@ -169,6 +169,7 @@ type FsItemNode struct {
 
 // FsBrowseResult represents directory navigation contents.
 type FsBrowseResult struct {
+	StorageInstance string `json:"storageInstance,omitempty"`
 	CurrentPath string           `json:"currentPath"`
 	ParentPath  string           `json:"parentPath"`
 	HomePath    string           `json:"homePath"`

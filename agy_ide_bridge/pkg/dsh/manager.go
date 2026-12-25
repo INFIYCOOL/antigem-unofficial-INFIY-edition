@@ -34,6 +34,7 @@ import (
 	"time"
 
 	"gemini-server/pkg/attention"
+	"gemini-server/pkg/phoneenv"
 	"gemini-server/pkg/procgroup"
 )
 
@@ -420,6 +421,9 @@ func (m *Manager) start() (*process, error) {
 	cmd.Dir = dir
 	procgroup.Setup(cmd)
 	_ = os.Remove(m.l.controlSocket())
+	if err := phoneenv.Apply(cmd, "DSH"); err != nil {
+		return nil, err
+	}
 	cmd.Env = append(cmd.Env, "ANTIGEM_DSH_CONTROL="+m.l.controlSocket(), "ANTIGEM_DSH_APPROVALS="+m.l.approvalsFile())
 	cmd.Env = append(cmd.Env, cfg.startEnv()...)
 	stdin, err := cmd.StdinPipe()
