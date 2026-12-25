@@ -1,11 +1,15 @@
 {
-  "version_code": 2600100,
-  "version_name": "2.6.1",
+  "version_code": 2700000,
+  "version_name": "2.7.0",
   "min_supported_version_code": 2,
   "changelog": [
-    "OpenHands: a message sent while the server is not answering now says so in the chat (\"The server is not answering: wait for the bridge to reconnect, then send the message again\") instead of starting a turn that could never run. The same advice is given when OpenHands is not installed or is turned off on the server",
-    "OpenHands: every tool the SDK runs now gets its own card - file_editor and read a file card, list_dir/grep/glob their own ones, task_tracker, think and finish a notice, web_search a web card - instead of falling back to a plain unknown card, and the aliases other builds print (str_replace_editor, execute_bash, read_file, ...) are understood too",
-    "OpenHands chats are now covered by runtime tests that run the real chat backend against a real socket server: a turn's cards and reply, a failed command, a turn the bridge fails, the install log, and the three states a chat can be stuck in. They already caught the two fixes above"
+    "The agent bridge is now upstream's (3.0.0-beta.6): a QUIC/WebRTC transport for the phone, netcap and MCP fixes, Claude's live session view, and the newer Claude/Codex/OpenCode handlers - this fork's own additions (the OpenHands client, the guest probe, the editor routes) are kept on top of it",
+    "Chat: an empty inline LaTeX expression no longer crashes the message that contains it",
+    "OpenCode: a preview-cut tool screenshot stays loadable after its session is trimmed, instead of latching an error card on every later render",
+    "Plugins: MCP schemas refresh after an update, and an approval error now says which tool and server it came from",
+    "Shizuku: when the UserService refuses to start, commands fall back to the remote process instead of failing",
+    "Focus: a crash when a screen asked for focus while the window was going away is fixed",
+    "Texts: the app carries every string upstream added since 2.6.1, so the bridge and the newer agent pages are fully translated"
   ],
   "is_critical": false
 }
