@@ -38,7 +38,7 @@ object JevMcp {
             "Keep deterministic checks (regex, deduplication, schema validation) in code, and never use Jev for prose, code generation, or trivial single checks."
 
     private val httpClient: OkHttpClient by lazy {
-        OkHttpClient.Builder()
+        ai.antigem.data.remote.core.NetworkClients.newBuilder()
             .connectTimeout(TIMEOUT_MS, TimeUnit.MILLISECONDS)
             .readTimeout(TIMEOUT_MS, TimeUnit.MILLISECONDS)
             .callTimeout(TIMEOUT_MS, TimeUnit.MILLISECONDS)

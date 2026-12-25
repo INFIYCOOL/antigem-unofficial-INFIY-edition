@@ -488,6 +488,16 @@ val buildAgyIdeBridge = tasks.register<Exec>("buildAgyIdeBridge") {
   dependsOn(syncBridgeVersion) // the bridge embeds the app's version
   val bridgeSourceDir = layout.projectDirectory.dir("../agy_ide_bridge")
   val rawFile = agyIdeBridgeRaw.get().asFile
+  val goFlags = "-ldflags=-s -w -buildid= -checklinkname=0"
+
+  // Declared, so an unchanged bridge (the usual case: code outside agy_ide_bridge changed) is not rebuilt at all, and
+  // CI restores it from the build cache. Without these the task re-ran `go build` on every build.
+  inputs.dir(bridgeSourceDir).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("bridgeSources")
+  inputs.property("goos", "android")
+  inputs.property("goarch", if (isX86) "amd64" else "arm64")
+  inputs.property("goflags", goFlags)
+  outputs.file(rawFile)
+  outputs.cacheIf { true }
 
   doFirst {
     rawFile.parentFile.mkdirs()
@@ -510,7 +520,7 @@ val buildAgyIdeBridge = tasks.register<Exec>("buildAgyIdeBridge") {
   } else {
     environment("CGO_ENABLED", "0")
   }
-  commandLine("go", "build", "-ldflags=-s -w -buildid= -checklinkname=0", "-o", rawFile.absolutePath, "main.go")
+  commandLine("go", "build", goFlags, "-o", rawFile.absolutePath, "main.go")
 }
 
 // The rooted Ubuntu chroot runs a plain Linux build of the bridge: the Android one asks for Android's linker
@@ -520,6 +530,14 @@ val buildAgyIdeBridgeLinux = tasks.register<Exec>("buildAgyIdeBridgeLinux") {
   dependsOn(syncBridgeVersion)
   val bridgeSourceDir = layout.projectDirectory.dir("../agy_ide_bridge")
   val rawFile = agyIdeBridgeLinuxRaw.get().asFile
+  val goFlags = "-ldflags=-s -w -buildid= -checklinkname=0"
+
+  inputs.dir(bridgeSourceDir).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("bridgeSources")
+  inputs.property("goos", "linux")
+  inputs.property("goarch", if (isX86) "amd64" else "arm64")
+  inputs.property("goflags", goFlags)
+  outputs.file(rawFile)
+  outputs.cacheIf { true }
 
   doFirst {
     rawFile.parentFile.mkdirs()
@@ -529,7 +547,7 @@ val buildAgyIdeBridgeLinux = tasks.register<Exec>("buildAgyIdeBridgeLinux") {
   environment("GOOS", "linux")
   environment("GOARCH", if (isX86) "amd64" else "arm64")
   environment("CGO_ENABLED", "0")
-  commandLine("go", "build", "-ldflags=-s -w -buildid= -checklinkname=0", "-o", rawFile.absolutePath, "main.go")
+  commandLine("go", "build", goFlags, "-o", rawFile.absolutePath, "main.go")
 }
 
 // It is packed only into the builds with the Ubuntu chroot (hasChroot): from each variant's own generated folder

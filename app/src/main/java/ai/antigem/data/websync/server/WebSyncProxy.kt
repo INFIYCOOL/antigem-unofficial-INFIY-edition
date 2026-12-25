@@ -24,7 +24,7 @@ import java.util.concurrent.TimeUnit
  */
 class WebSyncProxy(private val context: Context) {
 
-    private val httpClient = OkHttpClient.Builder()
+    private val httpClient = ai.antigem.data.remote.core.NetworkClients.newBuilder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.SECONDS) // allow SSE / streaming responses
         .writeTimeout(120, TimeUnit.SECONDS)

@@ -35,10 +35,9 @@ object WebSearchManager {
     private const val TAG = "WebSearchManager"
     private const val USER_AGENT = "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36"
 
-    private val httpClient = OkHttpClient.Builder()
+    private val httpClient = ai.antigem.data.remote.core.NetworkClients.newBuilder()
         .connectTimeout(12, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
-        .followRedirects(true)
         .build()
 
     /**
