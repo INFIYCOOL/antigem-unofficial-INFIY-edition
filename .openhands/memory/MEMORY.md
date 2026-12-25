@@ -107,7 +107,9 @@ Repo `INFIYCOOL/Scarletx-upstream` (main). One app from five AntiGem editions, c
 - Already fine, don't "optimize": chat LazyColumn has keys + contentType, Coil memory share + trim
   hooks, transferClient 10 min timeouts, WorkManager update check has network constraints.
 - `res/fQ` (8 MB, stored) is a gzip stream — storing is correct.
-- Releases: unofficial-2.4.1 (51,934,304 bytes, versionCode 2400100).
+- Releases: unofficial-2.4.1 (51,934,304 bytes, versionCode 2400100); 2.7.0 = 2700000; 2.7.1 = 2700100
+  (versionCode = major*1e6 + minor*1e5 + patch*100). The tag-push `release.yml` always fails in this fork (it checks
+  out `merge-test`), so releases are published by hand from the `build-unified.yml variant=release` artifact.
 
 ## OpenHands support (2026-12-20, 2.5.0)
 - Repo was renamed: `INFIYCOOL/Scarletx-upstream` → `INFIYCOOL/antigem-unofficial-INFIY-edition` (GitHub redirects
