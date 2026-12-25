@@ -97,7 +97,7 @@ sealed class DownloadState {
 
 class AppUpdateManager(private val context: Context) {
 
-    private val httpClient = OkHttpClient.Builder()
+    private val httpClient = ai.antigem.data.remote.core.NetworkClients.newBuilder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build()

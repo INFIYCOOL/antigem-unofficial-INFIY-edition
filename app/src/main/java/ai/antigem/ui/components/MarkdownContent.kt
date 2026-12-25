@@ -2691,11 +2691,8 @@ private fun appendPlainTextWithUrls(builder: AnnotatedString.Builder, segment: S
         if (match.range.first > pos) {
             builder.append(segment.substring(pos, match.range.first))
         }
-        var url = match.value
-        while (url.isNotEmpty() && url.last() in charArrayOf('.', ',', ';', ':', '!', '?', ')')) {
-            if (url.last() == ')' && url.count { it == '(' } >= url.count { it == ')' }) break
-            url = url.dropLast(1)
-        }
+        // trims trailing sentence punctuation without copying the string once per dropped character
+        val url = splitBareUrlTrailing(match.value).first
         if (url.isNotEmpty()) {
             builder.pushLink(LinkAnnotation.Url(url = url))
             builder.pushStyle(
