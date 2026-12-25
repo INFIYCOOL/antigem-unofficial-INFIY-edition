@@ -7,9 +7,243 @@ edit it by hand.
 For what the app can do today, see the [README](README.md) and the [docs](https://antigem.github.io/docs/). The whole
 documentation as one text file, for AI tools: [llms-full.txt](https://antigem.github.io/llms-full.txt).
 
-## F2.0.9-beta.7 · 2026-12-15
+## 2.7.0 · 2026-12-25
 
-1. Message queue: while any agent is replying, follow-up messages now wait in a proper queue (Settings -> Agents -> Message queue). Edit, reorder, pause or delete them, choose the delay before the next one sends, and keep them (with attachments) after a restart - restored queues start paused for your review. Web Sync shows the same queued messages
+1. The agent bridge is now upstream's (3.0.0-beta.6): a QUIC/WebRTC transport for the phone, netcap and MCP fixes, Claude's live session view, and the newer Claude/Codex/OpenCode handlers - this fork's own additions (the OpenHands client, the guest probe, the editor routes) are kept on top of it
+2. Markdown: a bare http(s) link now stops at CJK text, fullwidth punctuation and emphasis markers instead of swallowing the rest of the line (upstream #431)
+3. Chat: an empty inline LaTeX expression no longer crashes the message that contains it
+4. OpenCode: a preview-cut tool screenshot stays loadable after its session is trimmed, instead of latching an error card on every later render
+5. Plugins: MCP schemas refresh after an update, and an approval error now says which tool and server it came from
+6. Shizuku: when the UserService refuses to start, commands fall back to the remote process instead of failing
+7. Focus: a crash when a screen asked for focus while the window was going away is fixed
+8. Texts: the app carries every string upstream added since 2.6.1, so the bridge and the newer agent pages are fully translated
+
+## 2.6.1 · 2026-12-25
+
+1. OpenHands: a message sent while the server is not answering now says so in the chat ("The server is not answering: wait for the bridge to reconnect, then send the message again") instead of starting a turn that could never run. The same advice is given when OpenHands is not installed or is turned off on the server
+2. OpenHands: every tool the SDK runs now gets its own card - file_editor and read a file card, list_dir/grep/glob their own ones, task_tracker, think and finish a notice, web_search a web card - instead of falling back to a plain unknown card, and the aliases other builds print (str_replace_editor, execute_bash, read_file, ...) are understood too
+3. OpenHands chats are now covered by runtime tests that run the real chat backend against a real socket server: a turn's cards and reply, a failed command, a turn the bridge fails, the install log, and the three states a chat can be stuck in. They already caught the two fixes above
+
+## 2.6.0 · 2026-12-24
+
+1. OpenHands is a new agent, next to Antigravity, Claude Code, OpenCode, Codex, DeepSeek Harness and the on-device models: its chats run OpenHands on the bridge, one turn at a time, in the chat's own folder. Its replies, tool cards and warnings stream into the chat, and its chats are listed, renamed, archived and deleted like every other agent's
+2. A turn runs the OpenHands SDK (shipped with the CLI) through a driver the bridge writes itself: the `openhands` command is a terminal UI with no headless one-shot mode, so the bridge drives the agent loop and streams one JSON event per line. Install now pulls PyPI's `openhands` package (the CLI), not `openhands-ai` (the library, which ships no command)
+3. A chat with OpenHands that cannot run yet says why in the chat itself: not installed (with Install), the server has it turned off (Restart) or the server is not answering
+4. Settings -> OpenHands: the state of the install (version, installer), Install/Update with the log while it runs, and the model, base URL and API key its turns use. The key stays on the server and never comes back to the app
+5. OpenHands has its own logo, colour, sidebar, home-screen shortcuts, Web Sync labels and settings-search entries. Teams and Jarvis tasks don't drive it (a headless run approves every action, so its turns only start from its own chat)
+
+## 2.5.0 · 2026-12-24
+
+1. Added OpenHands support. The bridge now installs and runs the OpenHands CLI (`openhands-ai`) itself: `/api/openhands/` reports the install and its version, installs it with uv, pipx or pip (the log is shown while it runs), keeps its model, base URL and key, and runs a turn with `openhands --headless --json`, streaming every line to the app. Settings stay in a file only the app can read; the key never comes back out.
+2. The guest IDE has an OpenHands menu: install, an interactive run, a headless task, the same run the bridge makes with your model variables, resume of the last conversation, MCP servers, the web mode and the plain help.
+3. The Go side is covered by tests: the print-line parser (JSON event versus a warning), the settings round trip (the key stays out of what the app receives), a whole turn against a stand-in CLI (lines streamed, log kept, the turn ends, a second one is refused) and the refusals (no binary, missing folder, empty task).
+
+## 2.4.1 · 2026-12-19
+
+1. The noise denoiser ships for 64-bit phones only: its 32-bit library is another 8 MB for a model a 32-bit phone cannot run usefully, and there the microphone stays as it was
+2. Voice: readback is pushed through a correlated relay and harness replies come back through the PreInvocation hook, the echo loop is gone, and an always-on DeepFilterNet denoiser cleans the mic with an A/B WAV recorder to hear the difference (pranay-shah-live/antigem-fork)
+3. Guest: one package centre chooses the Linux destination, with offline APT indexes and staged setup for pinned chroots, Droidspaces guest settings with verified offline image recovery, and English and German menus (kriz84/antigem)
+4. Network: pictures, videos and artifacts now share one download client, so the connection and its TLS session are reused instead of a fresh client and handshake for every file
+5. Network: a hub that accepts the connection and then stops answering can no longer hold the first request open; the status fetch now gives up after 5 seconds
+6. Checked every repository and every branch again: upstream moved its multi_platform line, Kirino and Aura kept working on their own apps, and pranay and kriz each pushed a batch that is merged here
+7. Each terminal tab picks its own workspace: Ubuntu chroot, Droidspaces, Termux or SSH, without switching the workspace the rest of the app uses (kriz84/antigem standalone-dev)
+8. One overview now manages the local Ubuntu default and the Droidspaces workspaces, with a confirmation before the default changes
+9. New MCP tool android_send_whatsapp: sends one WhatsApp message from the automation path (pranay-shah-live/antigem-fork)
+10. Re-checked every repository and every branch: upstream's newest 2.x-line commit is a browser/notes refactor built on the 3.0 UI stack (ModernUi, miuix, ToolHeader), so it stays out; Kirino's 30 new commits are its cloud-chat FX work; Aura's are voice/VAD fixes
+11. The Linux bridge packed into the APK is compressed harder and carries no Go build id: about 1 MB less to download, and the same bridge once unpacked
+12. Jarvis runs its turns inside the chat in order, and autopilot now reports what actually happened instead of what it intended (AntiGem Fork merge-test, 27 commits)
+13. The app-wide message queue is gone, as the fork removed it: a message sent while an agent is working goes straight to that agent, and Stop still interrupts the current reply
+14. Jarvis fixes: MissionExecutor and JarvisEvents compile and behave, MCP calls resolve, and the JEV auto-route toast no longer intercepts a message before it is sent
+15. The APK is about 1 MB smaller: the post-quantum signature test vectors BouncyCastle ships (nothing loads them, the app uses only its Argon2 generator) are no longer packed, and R8 now shrinks unused resources instead of leaving them to the packager
+16. Builds run in parallel with R8's optimised resource shrinking, and the unused JitPack repository is gone from the dependency list
+17. Every public fork was re-checked down three levels: 286 repositories, 5 forks of forks, none of forks of those. Two second-level forks carry commits; neither is portable (Octomind is built on Aura's package layout, the 32-bit ARM fork predates the rename)
+18. Official v3.0.0-alpha.2 was compared and not merged: it is a settings/UI rework that conflicts in 52 files with the 2.x fork line, so it would replace the UI rather than extend it
+19. The app is now called Antigem Unofficial
+20. Browser: an agent's page keeps rendering while the chat is on screen, and the browser comes to the front on the tab the agent opened (ported from vortexai588-ops/antigem)
+21. Sign-in: when the hub answers a login with a headless OAuth URL, the system browser opens on it (ported from atxtahmid/antigem)
+22. Cloud Desktop (Kirino): open an InstaBox or Colab machine's desktop inside the app with the bundled noVNC viewer, quick keys, trackpad, resolution presets and a Colab runtime picker
+23. Aura skills: the Gravitas engineering-reliability skill and the last30days research skill ship inside the app. Settings -> Editions installs them into every agent's own skills folder, all agents at once
+24. New Settings -> Editions page: which repository each part of the app came from, what was merged, and what could not be merged and why
+25. AntiGem Fork keeps its Web Sync, JEV router, Android automation, Jarvis and Teams work
+26. This is the chroot build: it drives the rooted Ubuntu chroot and its Linux bridge
+27. Release APKs are signed with the repository's own key, so each build installs straight over the previous one. Coming from an official AntiGem or AntiGem Fork build one uninstall is needed, because their signing key is not published
+
+## 2.4.0 · 2026-12-19
+
+1. Voice: readback is pushed through a correlated relay and harness replies come back through the PreInvocation hook, the echo loop is gone, and an always-on DeepFilterNet denoiser cleans the mic with an A/B WAV recorder to hear the difference (pranay-shah-live/antigem-fork)
+2. Guest: one package centre chooses the Linux destination, with offline APT indexes and staged setup for pinned chroots, Droidspaces guest settings with verified offline image recovery, and English and German menus (kriz84/antigem)
+3. Network: pictures, videos and artifacts now share one download client, so the connection and its TLS session are reused instead of a fresh client and handshake for every file
+4. Network: a hub that accepts the connection and then stops answering can no longer hold the first request open; the status fetch now gives up after 5 seconds
+5. Checked every repository and every branch again: upstream moved its multi_platform line, Kirino and Aura kept working on their own apps, and pranay and kriz each pushed a batch that is merged here
+6. Each terminal tab picks its own workspace: Ubuntu chroot, Droidspaces, Termux or SSH, without switching the workspace the rest of the app uses (kriz84/antigem standalone-dev)
+7. One overview now manages the local Ubuntu default and the Droidspaces workspaces, with a confirmation before the default changes
+8. New MCP tool android_send_whatsapp: sends one WhatsApp message from the automation path (pranay-shah-live/antigem-fork)
+9. Re-checked every repository and every branch: upstream's newest 2.x-line commit is a browser/notes refactor built on the 3.0 UI stack (ModernUi, miuix, ToolHeader), so it stays out; Kirino's 30 new commits are its cloud-chat FX work; Aura's are voice/VAD fixes
+10. The Linux bridge packed into the APK is compressed harder and carries no Go build id: about 1 MB less to download, and the same bridge once unpacked
+11. Jarvis runs its turns inside the chat in order, and autopilot now reports what actually happened instead of what it intended (AntiGem Fork merge-test, 27 commits)
+12. The app-wide message queue is gone, as the fork removed it: a message sent while an agent is working goes straight to that agent, and Stop still interrupts the current reply
+13. Jarvis fixes: MissionExecutor and JarvisEvents compile and behave, MCP calls resolve, and the JEV auto-route toast no longer intercepts a message before it is sent
+14. The APK is about 1 MB smaller: the post-quantum signature test vectors BouncyCastle ships (nothing loads them, the app uses only its Argon2 generator) are no longer packed, and R8 now shrinks unused resources instead of leaving them to the packager
+15. Builds run in parallel with R8's optimised resource shrinking, and the unused JitPack repository is gone from the dependency list
+16. Every public fork was re-checked down three levels: 286 repositories, 5 forks of forks, none of forks of those. Two second-level forks carry commits; neither is portable (Octomind is built on Aura's package layout, the 32-bit ARM fork predates the rename)
+17. Official v3.0.0-alpha.2 was compared and not merged: it is a settings/UI rework that conflicts in 52 files with the 2.x fork line, so it would replace the UI rather than extend it
+18. The app is now called Antigem Unofficial
+19. Browser: an agent's page keeps rendering while the chat is on screen, and the browser comes to the front on the tab the agent opened (ported from vortexai588-ops/antigem)
+20. Sign-in: when the hub answers a login with a headless OAuth URL, the system browser opens on it (ported from atxtahmid/antigem)
+21. Cloud Desktop (Kirino): open an InstaBox or Colab machine's desktop inside the app with the bundled noVNC viewer, quick keys, trackpad, resolution presets and a Colab runtime picker
+22. Aura skills: the Gravitas engineering-reliability skill and the last30days research skill ship inside the app. Settings -> Editions installs them into every agent's own skills folder, all agents at once
+23. New Settings -> Editions page: which repository each part of the app came from, what was merged, and what could not be merged and why
+24. AntiGem Fork keeps its Web Sync, JEV router, Android automation, Jarvis and Teams work
+25. This is the chroot build: it drives the rooted Ubuntu chroot and its Linux bridge
+26. Release APKs are signed with the repository's own key, so each build installs straight over the previous one. Coming from an official AntiGem or AntiGem Fork build one uninstall is needed, because their signing key is not published
+
+## 2.3.2 · 2026-12-18
+
+1. Each terminal tab picks its own workspace: Ubuntu chroot, Droidspaces, Termux or SSH, without switching the workspace the rest of the app uses (kriz84/antigem standalone-dev)
+2. One overview now manages the local Ubuntu default and the Droidspaces workspaces, with a confirmation before the default changes
+3. New MCP tool android_send_whatsapp: sends one WhatsApp message from the automation path (pranay-shah-live/antigem-fork)
+4. Re-checked every repository and every branch: upstream's newest 2.x-line commit is a browser/notes refactor built on the 3.0 UI stack (ModernUi, miuix, ToolHeader), so it stays out; Kirino's 30 new commits are its cloud-chat FX work; Aura's are voice/VAD fixes
+5. The Linux bridge packed into the APK is compressed harder and carries no Go build id: about 1 MB less to download, and the same bridge once unpacked
+6. Jarvis runs its turns inside the chat in order, and autopilot now reports what actually happened instead of what it intended (AntiGem Fork merge-test, 27 commits)
+7. The app-wide message queue is gone, as the fork removed it: a message sent while an agent is working goes straight to that agent, and Stop still interrupts the current reply
+8. Jarvis fixes: MissionExecutor and JarvisEvents compile and behave, MCP calls resolve, and the JEV auto-route toast no longer intercepts a message before it is sent
+9. The APK is about 1 MB smaller: the post-quantum signature test vectors BouncyCastle ships (nothing loads them, the app uses only its Argon2 generator) are no longer packed, and R8 now shrinks unused resources instead of leaving them to the packager
+10. Builds run in parallel with R8's optimised resource shrinking, and the unused JitPack repository is gone from the dependency list
+11. Every public fork was re-checked down three levels: 286 repositories, 5 forks of forks, none of forks of those. Two second-level forks carry commits; neither is portable (Octomind is built on Aura's package layout, the 32-bit ARM fork predates the rename)
+12. Official v3.0.0-alpha.2 was compared and not merged: it is a settings/UI rework that conflicts in 52 files with the 2.x fork line, so it would replace the UI rather than extend it
+13. The app is now called Antigem Unofficial
+14. Browser: an agent's page keeps rendering while the chat is on screen, and the browser comes to the front on the tab the agent opened (ported from vortexai588-ops/antigem)
+15. Sign-in: when the hub answers a login with a headless OAuth URL, the system browser opens on it (ported from atxtahmid/antigem)
+16. Cloud Desktop (Kirino): open an InstaBox or Colab machine's desktop inside the app with the bundled noVNC viewer, quick keys, trackpad, resolution presets and a Colab runtime picker
+17. Aura skills: the Gravitas engineering-reliability skill and the last30days research skill ship inside the app. Settings -> Editions installs them into every agent's own skills folder, all agents at once
+18. New Settings -> Editions page: which repository each part of the app came from, what was merged, and what could not be merged and why
+19. AntiGem Fork keeps its Web Sync, JEV router, Android automation, Jarvis and Teams work
+20. This is the chroot build: it drives the rooted Ubuntu chroot and its Linux bridge
+21. Release APKs are signed with the repository's own key, so each build installs straight over the previous one. Coming from an official AntiGem or AntiGem Fork build one uninstall is needed, because their signing key is not published
+
+## 2.3.1 · 2026-12-18
+
+1. The Linux bridge packed into the APK is compressed harder and carries no Go build id: about 1 MB less to download, and the same bridge once unpacked
+2. Jarvis runs its turns inside the chat in order, and autopilot now reports what actually happened instead of what it intended (AntiGem Fork merge-test, 27 commits)
+3. The app-wide message queue is gone, as the fork removed it: a message sent while an agent is working goes straight to that agent, and Stop still interrupts the current reply
+4. Jarvis fixes: MissionExecutor and JarvisEvents compile and behave, MCP calls resolve, and the JEV auto-route toast no longer intercepts a message before it is sent
+5. The APK is about 1 MB smaller: the post-quantum signature test vectors BouncyCastle ships (nothing loads them, the app uses only its Argon2 generator) are no longer packed, and R8 now shrinks unused resources instead of leaving them to the packager
+6. Builds run in parallel with R8's optimised resource shrinking, and the unused JitPack repository is gone from the dependency list
+7. Every public fork was re-checked down three levels: 286 repositories, 5 forks of forks, none of forks of those. Two second-level forks carry commits; neither is portable (Octomind is built on Aura's package layout, the 32-bit ARM fork predates the rename)
+8. Official v3.0.0-alpha.2 was compared and not merged: it is a settings/UI rework that conflicts in 52 files with the 2.x fork line, so it would replace the UI rather than extend it
+9. The app is now called Antigem Unofficial
+10. Browser: an agent's page keeps rendering while the chat is on screen, and the browser comes to the front on the tab the agent opened (ported from vortexai588-ops/antigem)
+11. Sign-in: when the hub answers a login with a headless OAuth URL, the system browser opens on it (ported from atxtahmid/antigem)
+12. Cloud Desktop (Kirino): open an InstaBox or Colab machine's desktop inside the app with the bundled noVNC viewer, quick keys, trackpad, resolution presets and a Colab runtime picker
+13. Aura skills: the Gravitas engineering-reliability skill and the last30days research skill ship inside the app. Settings -> Editions installs them into every agent's own skills folder, all agents at once
+14. New Settings -> Editions page: which repository each part of the app came from, what was merged, and what could not be merged and why
+15. AntiGem Fork keeps its Web Sync, JEV router, Android automation, Jarvis and Teams work
+16. This is the chroot build: it drives the rooted Ubuntu chroot and its Linux bridge
+17. Release APKs are signed with the repository's own key, so each build installs straight over the previous one. Coming from an official AntiGem or AntiGem Fork build one uninstall is needed, because their signing key is not published
+
+## 2.3.0 · 2026-12-18
+
+1. Jarvis runs its turns inside the chat in order, and autopilot now reports what actually happened instead of what it intended (AntiGem Fork merge-test, 27 commits)
+2. The app-wide message queue is gone, as the fork removed it: a message sent while an agent is working goes straight to that agent, and Stop still interrupts the current reply
+3. Jarvis fixes: MissionExecutor and JarvisEvents compile and behave, MCP calls resolve, and the JEV auto-route toast no longer intercepts a message before it is sent
+4. The APK is about 1 MB smaller: the post-quantum signature test vectors BouncyCastle ships (nothing loads them, the app uses only its Argon2 generator) are no longer packed, and R8 now shrinks unused resources instead of leaving them to the packager
+5. Builds run in parallel with R8's optimised resource shrinking, and the unused JitPack repository is gone from the dependency list
+6. Every public fork was re-checked down three levels: 286 repositories, 5 forks of forks, none of forks of those. Two second-level forks carry commits; neither is portable (Octomind is built on Aura's package layout, the 32-bit ARM fork predates the rename)
+7. Official v3.0.0-alpha.2 was compared and not merged: it is a settings/UI rework that conflicts in 52 files with the 2.x fork line, so it would replace the UI rather than extend it
+8. The app is now called Antigem Unofficial
+9. Browser: an agent's page keeps rendering while the chat is on screen, and the browser comes to the front on the tab the agent opened (ported from vortexai588-ops/antigem)
+10. Sign-in: when the hub answers a login with a headless OAuth URL, the system browser opens on it (ported from atxtahmid/antigem)
+11. Cloud Desktop (Kirino): open an InstaBox or Colab machine's desktop inside the app with the bundled noVNC viewer, quick keys, trackpad, resolution presets and a Colab runtime picker
+12. Aura skills: the Gravitas engineering-reliability skill and the last30days research skill ship inside the app. Settings -> Editions installs them into every agent's own skills folder, all agents at once
+13. New Settings -> Editions page: which repository each part of the app came from, what was merged, and what could not be merged and why
+14. AntiGem Fork keeps its Web Sync, JEV router, Android automation, Jarvis and Teams work
+15. This is the chroot build: it drives the rooted Ubuntu chroot and its Linux bridge
+16. Release APKs are signed with the repository's own key, so each build installs straight over the previous one. Coming from an official AntiGem or AntiGem Fork build one uninstall is needed, because their signing key is not published
+
+## 2.2.0 · 2026-12-18
+
+1. The app is now called Antigem Unofficial
+2. Browser: an agent's page keeps rendering while the chat is on screen, and the browser comes to the front on the tab the agent opened (ported from vortexai588-ops/antigem)
+3. Sign-in: when the hub answers a login with a headless OAuth URL, the system browser opens on it (ported from atxtahmid/antigem)
+4. All 277 public forks were compared against upstream: 60 carry commits of their own. What was portable and safe is in this build; the rest is listed in the README
+5. Release APKs are signed with the repository's own key, so each build installs straight over the previous one. Coming from an official AntiGem or AntiGem Fork build one uninstall is needed, because their signing key is not published
+6. Rebuilt on the latest official AntiGem (v2.0.9) merged with AntiGem Fork vF2.0.10: one app from all five editions
+7. Cloud Desktop (Kirino): open an InstaBox or Colab machine's desktop inside the app with the bundled noVNC viewer, quick keys, trackpad, resolution presets and a Colab runtime picker
+8. Aura skills: the Gravitas engineering-reliability skill and the last30days research skill ship inside the app. Settings -> Editions installs them into every agent's own skills folder, all agents at once
+9. New Settings -> Editions page: which repository each part of the app came from, what was merged, and what could not be merged and why
+10. AntiGem Fork keeps its Web Sync, JEV router, Android automation, Jarvis and Teams work
+11. Jarvis runs its turns inside the chat in order, with autopilot outcomes that match what actually happened (AntiGem Fork merge-test)
+12. The app-wide message queue is gone, as upstream removed it: a message sent while an agent is working goes straight to that agent, and Stop still interrupts it
+13. The two v1.2.1 snapshots (Ms-web-cyber, Moclapz) were byte-identical and are carried by the base; nothing of theirs was lost
+14. Aura's live-voice engine, phone-control kernel and chat UI are not part of this build: they replace the chat pipeline instead of extending it
+15. This is the chroot build: it drives the rooted Ubuntu chroot and its Linux bridge
+
+## 2.1.3 · 2026-12-17
+
+1. Release APKs are signed with the repository's own key from now on, so every new build installs straight over the previous one (one uninstall is still needed coming from a build signed with a different key)
+2. The app is now called AntiGem Unified in every build; the debug variant no longer shows "AntiGem Dev"
+3. Build Unified (chroot) can produce the minified release APK: dispatch it with variant=release once the release keystore secret is in the repository
+4. Rebuilt on the latest official AntiGem (v2.0.9) merged with AntiGem Fork vF2.0.10: one app from all five editions
+5. Cloud Desktop (Kirino): open an InstaBox or Colab machine's desktop inside the app with the bundled noVNC viewer, quick keys, trackpad, resolution presets and a Colab runtime picker
+6. Aura skills: the Gravitas engineering-reliability skill and the last30days research skill ship inside the app. Settings -> Editions installs them into every agent's own skills folder, all agents at once
+7. New Settings -> Editions page: which repository each part of the app came from, what was merged, and what could not be merged and why
+8. This APK is signed with the AntiGem release key, so it installs straight over an existing AntiGem Fork or official AntiGem build and keeps your data, settings and chroot
+9. AntiGem Fork keeps its Web Sync, JEV router, Android automation, Jarvis, message queue and Teams work
+10. The two v1.2.1 snapshots (Ms-web-cyber, Moclapz) were byte-identical and are carried by the base; nothing of theirs was lost
+11. Aura's live-voice engine, phone-control kernel and chat UI are not part of this build: they replace the chat pipeline instead of extending it
+12. This is the chroot build: it drives the rooted Ubuntu chroot and its Linux bridge
+
+## 2.1.2 · 2026-12-17
+
+1. The app is now called AntiGem Unified in every build; the debug variant no longer shows "AntiGem Dev"
+2. Build Unified (chroot) can produce the minified release APK: dispatch it with variant=release once the release keystore secret is in the repository
+3. Rebuilt on the latest official AntiGem (v2.0.9) merged with AntiGem Fork vF2.0.10: one app from all five editions
+4. Cloud Desktop (Kirino): open an InstaBox or Colab machine's desktop inside the app with the bundled noVNC viewer, quick keys, trackpad, resolution presets and a Colab runtime picker
+5. Aura skills: the Gravitas engineering-reliability skill and the last30days research skill ship inside the app. Settings -> Editions installs them into every agent's own skills folder, all agents at once
+6. New Settings -> Editions page: which repository each part of the app came from, what was merged, and what could not be merged and why
+7. This APK is signed with the AntiGem release key, so it installs straight over an existing AntiGem Fork or official AntiGem build and keeps your data, settings and chroot
+8. AntiGem Fork keeps its Web Sync, JEV router, Android automation, Jarvis, message queue and Teams work
+9. The two v1.2.1 snapshots (Ms-web-cyber, Moclapz) were byte-identical and are carried by the base; nothing of theirs was lost
+10. Aura's live-voice engine, phone-control kernel and chat UI are not part of this build: they replace the chat pipeline instead of extending it
+11. This is the chroot build: it drives the rooted Ubuntu chroot and its Linux bridge
+
+## 2.1.1 · 2026-12-16
+
+1. Rebuilt on the latest official AntiGem (v2.0.9) merged with AntiGem Fork vF2.0.10: one app from all five editions
+2. Cloud Desktop (Kirino): open an InstaBox or Colab machine's desktop inside the app with the bundled noVNC viewer, quick keys, trackpad, resolution presets and a Colab runtime picker
+3. Aura skills: the Gravitas engineering-reliability skill and the last30days research skill ship inside the app. Settings -> Editions installs them into every agent's own skills folder, all agents at once
+4. New Settings -> Editions page: which repository each part of the app came from, what was merged, and what could not be merged and why
+5. This APK is signed with the AntiGem release key, so it installs straight over an existing AntiGem Fork or official AntiGem build and keeps your data, settings and chroot
+6. AntiGem Fork keeps its Web Sync, JEV router, Android automation, Jarvis, message queue and Teams work
+7. The two v1.2.1 snapshots (Ms-web-cyber, Moclapz) were byte-identical and are carried by the base; nothing of theirs was lost
+8. Aura's live-voice engine, phone-control kernel and chat UI are not part of this build: they replace the chat pipeline instead of extending it
+9. This is the chroot build: it drives the rooted Ubuntu chroot and its Linux bridge
+
+## 2.1.0 · 2026-12-16
+
+1. One app from five editions: this build is AntiGem Fork vF2.0.9-beta.7 plus the features of the Kirino and Aura NextGen editions, ported on top of it
+2. Cloud Desktop (Kirino): open an InstaBox or Colab machine's desktop inside the app with the bundled noVNC viewer, with quick keys, trackpad, resolution presets and a Colab runtime picker
+3. Aura skills: the Gravitas engineering-reliability skill and the last30days research skill ship inside the app. Settings -> Editions installs them into every agent's own skills folder
+4. New Settings -> Editions page: which repository each part of the app came from, what was merged, and what could not be merged and why
+5. AntiGem Fork keeps its Web Sync, JEV router, Android automation, Jarvis, message queue and Teams work
+6. The two v1.2.1 snapshots (Ms-web-cyber, Moclapz) were byte-identical and are carried by the base; nothing of theirs was lost
+7. Aura's live-voice engine, phone-control kernel and chat UI are not part of this build: they replace the chat pipeline instead of extending it
+8. This is the chroot build: it drives the rooted Ubuntu chroot and its Linux bridge
+
+## F2.0.10 · 2026-12-16
+
+1. Removed the app message queue: messages sent while an agent is working now go straight to that agent (each agent's own queue applies; Stop still interrupts the current reply)
+2. Fixed out-of-memory crashes with long Antigravity chats, large images and the browser: chat memory now loads in streamed pages, images load as smaller previews in the background, and previews are freed when a reply finishes
+3. Teams: direct-message chats now show your first message and a working indicator immediately (no more flashes of the previous chat), use the agent and model you pick in New Chat, and members can look up older decisions and exact messages - including earlier DMs and their own work history. Group/team chat got a redesigned picker and more room to type
+4. OpenCode: models now load on their own even when OpenCode is not the selected agent, model switching is synced with the backend and blocked while it is replying, and connected provider accounts can be named or renamed in Custom providers
+5. Terminal: preview and choose a custom font in Settings -> Terminal; the terminal also reads ~/.termux/font.ttf and ~/.termux/colors.properties when Use app theme is off
+6. Floating chat and pets: floating pets now recover after the app or phone restarts, agents can be started from the floating chat, and the virtual-screen preview got a draggable button. Note: the floating chat is now a floating window card - the older draggable/resizable overlay window has been retired
+7. Menus and dialogs follow your app language layout direction (not the phone's), fixed crashes in cloud previews and mini apps in some languages, fixed Teams overflow menus, and restyled the token-usage pill
+8. Codex and Claude Code chats now show when their API is ready to use
+
+## F2.0.9-beta.7 · 2026-12-16
+
+1. Removed the app message queue: messages sent while an agent is working now go straight to that agent (each agent's own queue applies; Stop still interrupts the current reply)
 2. Fixed out-of-memory crashes with long Antigravity chats, large images and the browser: chat memory now loads in streamed pages, images load as smaller previews in the background, and previews are freed when a reply finishes
 3. Teams: direct-message chats now show your first message and a working indicator immediately (no more flashes of the previous chat), use the agent and model you pick in New Chat, and members can look up older decisions and exact messages - including earlier DMs and their own work history. Group/team chat got a redesigned picker and more room to type
 4. OpenCode: models now load on their own even when OpenCode is not the selected agent, model switching is synced with the backend and blocked while it is replying, and connected provider accounts can be named or renamed in Custom providers
@@ -41,7 +275,49 @@ documentation as one text file, for AI tools: [llms-full.txt](https://antigem.gi
 19. Fixed crashes when Android restores screens after the app is killed in the background
 20. Added a Support / Donate page in Settings, and removed TelemetryDeck analytics from the app
 
-## 2.0.9-beta.7 (beta) · 2026-12-15
+## 2.0.9 · 2026-12-16
+
+1. This is the final update for AntiGem v2: development is now shifting to AntiGem v3 (alpha testing starting soon), and the next update will go straight to v3
+2. Queue follow-up messages while any agent is replying. Edit, reorder or remove messages, pause the queue, or send each one manually
+3. In Settings → Agents → Message queue, choose how long to wait before sending the next message and whether to keep queued messages and attachments after a restart. Restored queues start paused for review
+4. Use Read aloud on a chat reply or selected text. Pause, resume, stop, or change the playback speed from 0.5× to 2×
+5. The full-screen reader highlights the current sentence and word as it reads. Tap a sentence to jump to it, skip to the previous or next sentence, or turn auto-scroll off
+6. Redesigned group and team chats. They now appear alongside other conversations in the sidebar, and the sidebar and New Chat offer shortcuts to start a group, message a member, or open Teams Hub
+7. Teams members can now look up older decisions and exact messages in chats they have access to, including earlier DMs after a fresh start. They can also check their own work history and read the messages around a match
+8. One-to-one Teams chats now use the agent and model you choose in New Chat. Group chats and tasks keep each member's configured agent and model, and changing a member's model or provider takes effect on their next reply in an existing chat
+9. Your first message and a working indicator now appear while a Teams DM opens, group chats have more space around the text you type, picking an @mention places the cursor after the name and a space, and Teams overflow menus open next to their buttons
+10. Built-in browser now supports file uploads with the system file picker (single and multiple files, accept-type filtering, and camera capture). Toggle it anytime under File uploads in the browser menu; the menu button now uses a three-line menu icon
+11. Plain web links in chat are now tappable. Choose AntiGem's built-in browser or your phone's default browser and optionally remember your choice. Change it in Settings → Appearance → Open chat links in
+12. Added a draggable button that opens the live Virtual screen preview while the display is running. Minimize the preview to return to the button
+13. Preview and choose a custom font in Settings → Terminal. The terminal also reads ~/.termux/font.ttf and uses ~/.termux/colors.properties when Use app theme is off
+14. Fixed accidental Page Up and Page Down presses when swiping across the terminal's extra keys to the text input page. The sessions drawer now has one Settings button, and you can hide the left-edge marker in Settings → Terminal → Show drawer swipe hint
+15. Uninstall the CLI for Antigravity, Claude Code, Codex, OpenCode, or DeepSeek Harness from that agent's settings to free up storage. AntiGem keeps your chats, settings, and saved logins unless you choose to delete them too
+16. Agent logos now appear in New Chat, Settings, onboarding, and the Sessions drawer (with icon filters), and Jarvis is available in the New Chat agent picker
+17. Unsent New Chat drafts are now preserved when switching conversations, and the chat input card is slightly translucent when a theme wallpaper is active
+18. Added a 0+ option for tool call grouping (previously 1+), and refreshed the token usage pill with a borderless look, softer colors, and exact cache counts for input, output, cache hits, cost, and model name
+19. Jump-to-bottom button (↓) in chats now sits on the bottom-right by default with a translucent look, gently fades after 1s while you read, brightens as you scroll, and stays at full contrast with TalkBack on. Customize its position, edge distance, height above the input box, background/idle opacity, and fade delay with a live preview in Settings → Appearance → Jump to Bottom Button
+20. Floating switcher and page overview settings are now in Settings → Appearance → Navigation pills. The switcher has a sparkles icon by default, an optional resizable right-edge handle you can drag up or down, and long-press to lock or unlock its position (with adjustable hold duration and panel lock button)
+21. Added a configurable Response timeout setting under Providers for OpenCode, Claude Code, Codex, and DeepSeek Harness (with quick presets, custom duration, and per-provider overrides)
+22. Fixed model thinking and reasoning effort controls across Codex, Claude Code, DeepSeek Harness, and OpenCode, including custom provider reasoning effort levels in OpenCode
+23. OpenCode now loads its models automatically even when you use another agent by default, applies model and provider switches before the next message (including after a rate-limit error), and lets you name or rename connected provider accounts under Custom providers
+24. Codex and Claude Code now show when a custom API is configured. If your selected model requires sign-in, New Chat offers configured API models and keeps your draft. Codex also shows when you're using an OpenAI API key and offers Switch to ChatGPT in Account & CLI
+25. You can open the model picker and check usage during a reply, then switch models once the reply finishes or you stop it. Fixed idle chats showing a reply in progress after switching conversations in OpenCode, Codex, or DeepSeek Harness
+26. Antigravity now refreshes its model list and quotas on account switch, clears stale quotas on sign-out, lets you retry sign-in cleanly after canceling the browser prompt, and adds an optional Disable AGY telemetry uploads setting for metered connections
+27. If you skipped Linux setup during onboarding, Antigravity chat now offers to install the bootstrap. On devices without local setup support, it offers a shortcut to Connect to PC
+28. The floating pet now comes back after Android closes AntiGem or you swipe the app out of Recents, and opens the floating chat properly. With Always enabled, it also returns after a reboot; choosing Exit hides it until you reopen AntiGem
+29. Fixed a startup crash and an issue that prevented agents from starting when you opened AntiGem through a floating chat
+30. Fixed crashes that could happen when AntiGem ran out of memory while loading long Antigravity chats, displaying large images or using the browser
+31. Chats now load smaller image previews in the background so scrolling stays responsive. Antigravity shows previews of long notices and task results and frees memory when a reply finishes
+32. Agent Memory now skips unchanged history and saves only new exchanges. Fixed duplicate saves and cases where an older copy could overwrite newer messages
+33. Fixed missing prompts in OpenCode and brief flashes of the previous conversation when starting a new chat
+34. MCP servers using an outdated device ID now show a warning, and editing and saving the server updates it to this phone's current device ID
+35. Menus and dialogs now follow the layout direction of your chosen app language even when your phone uses a different direction. Fixed crashes in cloud previews and mini apps in some languages
+36. Fixed Android foreground service startup crashes affecting the terminal, ADB, Jarvis, Network Interceptor, and voice calls, as well as startup crashes on some Android WebView versions, during beta update initialization, and when the Teams database fails to open (with a new Retry button on the Teams page)
+37. Added file picker fallbacks for chat attachments, browser uploads, and imports (with a message if no picker can open), and fixed crashes when installing or updating AntiGem plugins from ZIP files on devices without a file picker
+38. Fixed an error when the connection to the agent bridge closed while a request was finishing
+39. Security hardening: prevented git argument injection and diff path traversal in the bridge, added size limits and staged extraction for archive installs and conversation restores, and updated the bridge and netcap Go toolchain to 1.26.12
+
+## 2.0.9-beta.7 (beta) · 2026-12-16
 
 1. Fixed crashes that could happen when AntiGem ran out of memory while loading long Antigravity chats, displaying large images or using the browser
 2. Chats now load smaller image previews in the background so scrolling stays responsive. Antigravity shows previews of long notices and task results and frees memory when a reply finishes
@@ -55,6 +331,18 @@ documentation as one text file, for AI tools: [llms-full.txt](https://antigem.gi
 10. Preview and choose a custom font in Settings → Terminal. The terminal also reads ~/.termux/font.ttf and uses ~/.termux/colors.properties when Use app theme is off
 11. Agent Memory now skips unchanged history and saves only new exchanges. Fixed duplicate saves and cases where an older copy could overwrite newer messages
 12. Menus and dialogs now follow the layout direction of your chosen app language even when your phone uses a different direction. Fixed crashes in cloud previews and mini apps in some languages
+
+## 2.0.9-beta.6 (beta) · 2026-12-13
+
+1. Redesigned group and team chats. They now appear alongside other conversations in the sidebar, and the sidebar and New Chat offer shortcuts to start a group, message a member, or open Teams Hub
+2. Changing a team member's model or provider now takes effect on their next reply in an existing chat. Teams overflow menus now open next to their buttons
+3. Added a draggable button that opens the live Virtual screen preview while the display is running. Minimize the preview to return to the button
+4. The floating pet now comes back after Android closes AntiGem or you swipe the app out of Recents. With Always enabled, it also returns after a reboot. Choosing Exit hides it until you reopen AntiGem
+5. Fixed a startup crash and an issue that prevented agents from starting when you opened AntiGem through a floating chat
+6. Codex and Claude Code now show when a custom API is configured. If your selected model requires sign-in, New Chat offers configured API models and keeps your draft. Codex also shows when you're using an OpenAI API key and offers Switch to ChatGPT in Account & CLI
+7. OpenCode now loads its models automatically, including when you use another agent by default. Model and provider switches take effect before the next message, including after a rate-limit error
+8. You can open the model picker and check usage during a reply, then switch models once the reply finishes or you stop it. Fixed idle chats showing a reply in progress after switching conversations in OpenCode, Codex, or DeepSeek Harness
+9. The token usage pill now has a borderless look and softer colors for input, output, cache hits, cost, and model name
 
 ## 2.0.9-beta.5 (beta) · 2026-12-13
 
@@ -100,7 +388,7 @@ documentation as one text file, for AI tools: [llms-full.txt](https://antigem.gi
 1. Jump-to-bottom button (↓) in chats: now sits on the bottom-right by default with a translucent look, gently fades after 1s while you read, brightens again as soon as you scroll, and stays at full contrast with TalkBack on
 2. Customize the jump-to-bottom button in Settings → Appearance → Jump to Bottom Button: set Left, Center or Right, edge distance, height above the input box, background opacity, idle opacity and fade delay with a live preview
 
-## 2.0.8 · 2026-12-13
+## 2.0.8 · 2026-12-14
 
 1. New way of loading chats, made so long chats open fast and can't crash the app by running out of memory: a chat now opens on its newest messages and loads older ones as you scroll up, for every agent (Antigravity, Claude Code, Codex, OpenCode and DeepSeek Harness). Chats you opened recently show at once while they load, and once you are back at the end of a chat its older part is let go again
 2. Big tool outputs in a chat come in shortened, and the full text loads when you open the tool's card. Opening a chat no longer flashes or jumps up and down while it loads

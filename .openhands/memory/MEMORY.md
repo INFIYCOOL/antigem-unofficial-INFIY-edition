@@ -189,3 +189,10 @@ Repo `INFIYCOOL/Scarletx-upstream` (main). One app from five AntiGem editions, c
   contains the turn's card, not just for `isStreaming == false`.
 - `sendMessage` now refuses in every `OpenHandsState.isBlocking` state with `state.advice`; `toolTypeOf` maps the SDK's
   tool names plus aliases (str_replace_editor, execute_bash, read_file, …) to card kinds.
+
+## Upstream merges (read before re-attempting one)
+- A wholesale merge of `antigem/antigem` into this fork fails: upstream's `chat-models`/`chat-engine`/`pet-engine`/
+  `i18n-core`/`wire-proto` modules redeclare what this fork keeps in `app`. Take upstream per-area instead:
+  `agy_ide_bridge/`, `assets/i18n/en.json` (union), and cherry-picks whose files exist here.
+- The bridge needs `-checklinkname=0` in its `-ldflags` (anet links `net.zoneCache`, refused by Go 1.23+).
+- Release 2.7.0 (2026-12-25) is the first release built that way; details in `2026-12-25.md`.
