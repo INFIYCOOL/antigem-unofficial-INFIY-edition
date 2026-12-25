@@ -6,6 +6,8 @@ import android.content.Context
 import ai.antigem.data.adb.AdbConnectManager
 import ai.antigem.data.updater.PluginUpdateCheckWorker
 import ai.antigem.data.updater.UpdateCheckWorker
+import androidx.compose.ui.ComposeUiFlags
+import androidx.compose.ui.ExperimentalComposeUiApi
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 class AntiGemApplication : Application(), coil.ImageLoaderFactory, androidx.work.Configuration.Provider {
@@ -91,8 +93,11 @@ class AntiGemApplication : Application(), coil.ImageLoaderFactory, androidx.work
         ai.antigem.ui.browser.WebViewDataDir.choose(this)
     }
 
-    @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+    @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
     override fun onCreate() {
+        // Removing a focused AndroidView can trigger a focus search that recomposes a lazy list
+        // while Compose is still applying changes. https://issuetracker.google.com/issues/469958424
+        ComposeUiFlags.isBypassUnfocusableComposeViewEnabled = false
         // Compose 1.13 smart selection (long-press grows to the whole phone number / address / link) writes the
         // phone's suggested range into the selection unchecked: a reversed range crashed drawing the highlight
         // ("Start(69) or End(34) is out of range"). Off before any Compose code loads; plain select / copy stay.
