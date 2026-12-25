@@ -1,16 +1,11 @@
 {
-  "version_code": 2700000,
-  "version_name": "2.7.0",
+  "version_code": 2700100,
+  "version_name": "2.7.1",
   "min_supported_version_code": 2,
   "changelog": [
-    "The agent bridge is now upstream's (3.0.0-beta.6): a QUIC/WebRTC transport for the phone, netcap and MCP fixes, Claude's live session view, and the newer Claude/Codex/OpenCode handlers - this fork's own additions (the OpenHands client, the guest probe, the editor routes) are kept on top of it",
-    "Markdown: a bare http(s) link now stops at CJK text, fullwidth punctuation and emphasis markers instead of swallowing the rest of the line (upstream #431)",
-    "Chat: an empty inline LaTeX expression no longer crashes the message that contains it",
-    "OpenCode: a preview-cut tool screenshot stays loadable after its session is trimmed, instead of latching an error card on every later render",
-    "Plugins: MCP schemas refresh after an update, and an approval error now says which tool and server it came from",
-    "Shizuku: when the UserService refuses to start, commands fall back to the remote process instead of failing",
-    "Focus: a crash when a screen asked for focus while the window was going away is fixed",
-    "Texts: the app carries every string upstream added since 2.6.1, so the bridge and the newer agent pages are fully translated"
+    "Pictures, web search, plugin updates, Web Sync and the agent tools now share one set of connections: a chat that opens several pictures reuses the connection the first one made instead of repeating the TLS handshake, and the app keeps one set of idle network threads instead of one per feature",
+    "A markdown link at the end of a sentence is trimmed without copying the text once per trailing character (a smaller, quieter parse of replies full of links)",
+    "Builds no longer rebuild the Go bridge when its source did not change (an unchanged bridge is now up to date or restored from the build cache), so a release builds faster and CI spends its time on the app"
   ],
   "is_critical": false
 }
