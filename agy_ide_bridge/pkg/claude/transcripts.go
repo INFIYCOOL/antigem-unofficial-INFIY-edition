@@ -328,8 +328,9 @@ func (m *Manager) History(id string, maxBytes int64, cut *string) ([]json.RawMes
 // positions, and each() reads the entries one at a time, so a long chat (tool results, screenshots) is never held
 // in memory as a whole.
 type historyPlan struct {
-	path  string
-	lines []historySpan
+	path         string
+	lines        []historySpan
+	latestPrompt string
 	// prompts: indexes in lines of the user prompts (a turn starts at each), for paging (see tail)
 	prompts []int
 	// hasMore: tail left older entries out
@@ -516,6 +517,7 @@ func (m *Manager) planHistory(id string, maxBytes int64, cut *string) (*historyP
 	for _, id := range chainIDs {
 		if e := byUUID[id]; e.wanted {
 			if e.prompt {
+				plan.latestPrompt = id
 				plan.prompts = append(plan.prompts, len(plan.lines))
 			}
 			plan.lines = append(plan.lines, e.span)

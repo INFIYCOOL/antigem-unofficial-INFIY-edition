@@ -2503,7 +2503,7 @@ fun parseHexOrRgbColor(str: String): Color? {
  */
 private val BR_REGEX = Regex("<br\\s*/?>", RegexOption.IGNORE_CASE)
 
-private val INLINE_MARKDOWN_PATTERN: Pattern = Pattern.compile(
+internal val INLINE_MARKDOWN_PATTERN: Pattern = Pattern.compile(
     // a link to a file relative to the chat's project folder ([Foo.kt](src/Foo.kt#L42), as VS Code chats write them):
     // no scheme, and a "/" or "." in it so plain words in parentheses stay text
     "(\\[(.*?)\\]\\(((?:https?|file|conversation)://[^\\s)]+|/[^\\s)]+|(?![A-Za-z][A-Za-z0-9+.\\-]*:)(?=[^\\s)]*[./])[A-Za-z0-9_.~\\-][^\\s)]*)\\))|" +       // 1: Markdown Link [text](url)
@@ -2512,7 +2512,7 @@ private val INLINE_MARKDOWN_PATTERN: Pattern = Pattern.compile(
     "(conversation://[a-zA-Z0-9_./\\-#]+)|" +                                         // 8: Bare conversation link
     "(`([^`\\n]+)`)|" +                                                               // 9: Inline code `code`
     "(<code>(.*?)</code>)|" +                                                         // 11: HTML code <code>code</code>
-    "(?:https?://[^\\s<>\"'`]+)|" +                                                   // Bare http(s) URL (non-capturing: keeps group indices intact)
+    "(?:https?://(?:[A-Za-z0-9\\-._:/?#\\[\\]@!\$&()+,;=%{}]|~(?!~))+)|" +            // Bare http(s) URL (non-capturing: keeps group indices intact)
     "((?:[$]{2}|[$](?!\\s))([^$\\n]+)(?:[$]{2}|(?<!\\s)[$](?!\\d)))|" +                                                 // 13: Inline Math $formula$
     "(\\\\\\((.*?)\\\\\\))|" +                                                        // 15: Inline Math \(formula\)
     "(\\*{3}(.+?)\\*{3})|" +                                                          // 17: Bold-Italic ***text***
@@ -2653,6 +2653,29 @@ private fun appendFormattedContent(
     )
     builder.append(nested.annotatedString)
     inlineContentMap.putAll(nested.inlineContent)
+}
+
+/** Splits a bare `http(s)://` match into `(cleanUrl, trailing)`: strips trailing punctuation, emphasis delimiters and unmatched brackets, keeping balanced ones. */
+internal fun splitBareUrlTrailing(raw: String): Pair<String, String> {
+    var end = raw.length
+    while (end > 0) {
+        val c = raw[end - 1]
+        val drop = when (c) {
+            '.', ',', ';', ':', '!', '?', '*', '_', '~', '(', '[', '{' -> true
+            ')' -> countCharUpTo(raw, end, ')') > countCharUpTo(raw, end, '(')
+            ']' -> countCharUpTo(raw, end, ']') > countCharUpTo(raw, end, '[')
+            '}' -> countCharUpTo(raw, end, '}') > countCharUpTo(raw, end, '{')
+            else -> false
+        }
+        if (drop) end-- else break
+    }
+    return raw.substring(0, end) to raw.substring(end)
+}
+
+private fun countCharUpTo(text: String, endExclusive: Int, target: Char): Int {
+    var count = 0
+    for (i in 0 until endExclusive) if (text[i] == target) count++
+    return count
 }
 
 private val BARE_URL_REGEX = Regex("""https?://[^\s<>\[\]"']+""")
@@ -2927,22 +2950,9 @@ private fun buildRichAnnotatedString(
             builder.pop()
             builder.pop()
         } else if (fullMatch.startsWith("http://", ignoreCase = true) || fullMatch.startsWith("https://", ignoreCase = true)) {
-            // Bare http(s) URL: trim trailing sentence punctuation and unmatched closing brackets without regex backtracking
-            var trimEnd = fullMatch.length
-            while (trimEnd > 0) {
-                val c = fullMatch[trimEnd - 1]
-                val drop = when (c) {
-                    '.', ',', ';', ':', '!', '?' -> true
-                    ')' -> fullMatch.substring(0, trimEnd).count { it == ')' } > fullMatch.substring(0, trimEnd).count { it == '(' }
-                    ']' -> fullMatch.substring(0, trimEnd).count { it == ']' } > fullMatch.substring(0, trimEnd).count { it == '[' }
-                    '}' -> fullMatch.substring(0, trimEnd).count { it == '}' } > fullMatch.substring(0, trimEnd).count { it == '{' }
-                    else -> false
-                }
-                if (drop) trimEnd-- else break
-            }
-            val cleanUrl = fullMatch.substring(0, trimEnd)
-            val tail = fullMatch.substring(trimEnd)
-            if (cleanUrl.substringAfter("://").isNotEmpty()) {
+            // Bare http(s) URL: trim trailing sentence punctuation, emphasis delimiters and unmatched brackets
+            val (cleanUrl, tail) = splitBareUrlTrailing(fullMatch)
+            if (cleanUrl.substringAfter("://", "").isNotEmpty()) {
                 builder.pushLink(LinkAnnotation.Url(url = cleanUrl))
                 builder.pushStyle(
                     SpanStyle(
@@ -3039,6 +3049,13 @@ private fun buildRichAnnotatedString(
             // Native JLatexMath Inline Math
             val mathContent = if (fullMatch.startsWith("$")) fullMatch.removePrefix("$").removeSuffix("$").removePrefix("$").removeSuffix("$").trim()
             else fullMatch.removePrefix("\\(").removeSuffix("\\)").trim()
+
+            // Compose requires non-empty alternate text for inline content.
+            if (mathContent.isBlank()) {
+                builder.append(fullMatch)
+                lastEnd = end
+                continue
+            }
 
             val mathId = "inline_math_${inlineContentMap.size}"
             val textSizePx = if (density != null) with(density) { 14.5.sp.toPx() } else 38f

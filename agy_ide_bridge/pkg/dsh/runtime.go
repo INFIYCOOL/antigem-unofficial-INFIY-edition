@@ -591,6 +591,12 @@ export function apply(ctx, config) {
   const methods = {
     ping: () => ({ ok: true, pid: process.pid }),
     live: () => ctx.agents.list().map((a) => a.id),
+    cancelTurn: ({ sessionId }) => {
+      const agent = ctx.agents.get(sessionId);
+      if (!agent) throw new Error("No active agent for this session");
+      agent.cancel({ kind: "user" });
+      return { cancelled: true };
+    },
     cancel: ({ sessionId }) => {
       const agent = ctx.agents.get(sessionId);
       if (agent) agent.cancel({ kind: "user" });
@@ -599,7 +605,10 @@ export function apply(ctx, config) {
       if (killed.length) setTimeout(() => { try { killJobs(sessionId, killed); } catch {} }, 1500);
       return { cancelled: !!agent, killedJobs: killed };
     },
-    jobs: ({ sessionId }) => runningJobs(sessionId).map((j) => ({ id: j.id, label: j.label, status: j.status })),
+    jobs: ({ sessionId }) => runningJobs(sessionId).map((j) => ({
+      id: j.id, label: j.label, status: j.status, startedAt: j.startedAt,
+      callId: j.toolCall?.callId ?? j.callId,
+    })),
     killJob: ({ sessionId, jobId }) => {
       const jobs = service("jobs");
       if (!jobs) throw new Error("dsh has no jobs service");

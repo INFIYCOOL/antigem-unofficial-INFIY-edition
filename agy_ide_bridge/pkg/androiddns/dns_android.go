@@ -13,7 +13,7 @@ import (
 
 // Android has no /etc/resolv.conf, so Go's own resolver (CGO is off) falls back to [::1]:53 and every lookup
 // fails. Use the nameservers of the Termux prefix instead, or public ones as a last resort.
-func init() {
+func Configure() {
 	if _, err := os.Stat("/etc/resolv.conf"); err == nil {
 		return
 	}

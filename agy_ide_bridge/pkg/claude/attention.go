@@ -167,9 +167,13 @@ func (s *Session) attnInputLocked(typ string, line []byte) {
 		var c struct {
 			Response struct {
 				RequestID string `json:"request_id"`
+				Answer    struct {
+					Behavior string `json:"behavior"`
+				} `json:"response"`
 			} `json:"response"`
 		}
 		if json.Unmarshal(line, &c) == nil && c.Response.RequestID != "" {
+			s.commands.Reply(s.ID, c.Response.RequestID, c.Response.Answer.Behavior == "allow")
 			s.attnAnsweredLocked(c.Response.RequestID)
 		}
 	case "control_request":
@@ -270,15 +274,7 @@ func (m *Manager) AnswerAttention(a attention.Answer) error {
 	if err != nil {
 		return err
 	}
-	if err := s.Write(line); err != nil {
-		return err
-	}
-	cancel, _ := json.Marshal(map[string]string{"type": "control_cancel_request", "request_id": a.ItemID})
-	s.mu.Lock()
-	gen := s.generation
-	s.mu.Unlock()
-	s.appendLine(cancel, gen)
-	return nil
+	return s.Write(line)
 }
 
 // claudeStep words a tool call as a step: its kind and the thing it works on.

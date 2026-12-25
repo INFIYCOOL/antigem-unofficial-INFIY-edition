@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -35,6 +36,7 @@ var upgrader = websocket.Upgrader{
 //	POST   /api/claude/auth/logout              `claude auth logout`
 //	GET    /api/claude/sessions                 session list for the sidebar
 //	GET    /api/claude/sessions/{id}/history    main-chain transcript entries + live state (?full=1: also the live part;
+//	                                            ?live_turn=1: saved page plus a turn at state.next_seq;
 //	                                            ?media=refs: pictures as files, not base64, see history_media.go)
 //	POST   /api/claude/sessions/{id}/title      {"title": "..."}
 //	POST   /api/claude/sessions/{id}/archive    {"archived": true|false} (kept by the bridge, see archive.go)
@@ -60,6 +62,13 @@ var upgrader = websocket.Upgrader{
 func (m *Manager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	path := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/api/claude"), "/")
 	switch {
+	case path == "/commands" && r.Method == http.MethodGet:
+		id := r.URL.Query().Get("session_id")
+		if !sessionIDRe.MatchString(id) {
+			http.Error(w, "invalid session id", http.StatusBadRequest)
+			return
+		}
+		m.Session(id).commands.ServeHTTP(w, r)
 	case path == "/session":
 		m.serveSessionWS(w, r)
 	case path == "/voice":
@@ -196,13 +205,17 @@ func (m *Manager) handleSessionREST(w http.ResponseWriter, r *http.Request, rest
 		fmt.Fprintf(w, `{"success":true,"entry":%s}`, raw)
 	case action == "history" && r.Method == http.MethodGet:
 		// full=1: everything the transcript holds so far, also while the chat's process is live (a read without
-		// attaching: export, Jarvis reading a task's reply). Without it a live process' part is left out, because an
-		// attaching client gets it from the session's event stream.
+		// attaching: export, Jarvis reading a task's reply). Legacy attaches
+		// without live_turn leave the entire live process to WS replay.
 		full := r.URL.Query().Get("full") == "1"
 		st := SessionState{}
 		var maxBytes int64
 		var cut *string
-		if s := m.Existing(id); s != nil {
+		if !full && r.URL.Query().Get("live_turn") == "1" && !IsSubagentID(id) {
+			// Pin the file extent, turn and first unseen sequence before the
+			// potentially slow scan. No process lock is held while paging.
+			st, maxBytes, cut = m.Session(id).historySnapshot()
+		} else if s := m.Existing(id); s != nil {
 			st = s.State()
 			if st.Live && !full {
 				maxBytes = st.HistoryOffset
@@ -212,7 +225,7 @@ func (m *Manager) handleSessionREST(w http.ResponseWriter, r *http.Request, rest
 				cut = s.HistoryCut()
 			}
 		}
-		if cut == nil {
+		if cut == nil && (full || r.URL.Query().Get("live_turn") != "1") {
 			if at, ok := m.rewindPoint(id); ok {
 				cut = &at
 			}
@@ -227,6 +240,14 @@ func (m *Manager) handleSessionREST(w http.ResponseWriter, r *http.Request, rest
 			if plan, err = m.planHistory(id, maxBytes, cut); err != nil {
 				writeJSON(w, http.StatusInternalServerError, map[string]interface{}{"success": false, "error": err.Error()})
 				return
+			}
+		}
+		// Once the latest prompt is on the chain, its predecessor belongs
+		// to normal pagination. Never sneak it back onto a smaller page.
+		if st.Turn != nil && st.Turn.Previous != nil {
+			var prompt liveHeader
+			if json.Unmarshal(st.Turn.Prompt, &prompt) == nil && prompt.UUID == plan.latestPrompt {
+				st.Turn.Previous = nil
 			}
 		}
 		// tail_bytes=B[&before_off=O]: a page of the newest whole turns (up to B bytes of lines, at least one turn)
@@ -316,40 +337,60 @@ func (m *Manager) handleSessionREST(w http.ResponseWriter, r *http.Request, rest
 
 // --- WebSocket ---------------------------------------------------------------------------------
 
+// A disconnected or slow reader must not pin arbitrarily many evicted
+// frames. Charge pending writes across all subscribers, including replay.
+const maxQueuedFrameBytes = 16 << 20
+
 type subscriber struct {
-	conn *websocket.Conn
-	ch   chan []byte
-	done chan struct{}
-	once sync.Once
+	conn     *websocket.Conn
+	ch       chan []byte
+	budget   *atomic.Int64
+	previews bool
+	mu       sync.Mutex
+	closed   bool
 }
 
 func (s *subscriber) send(b []byte) {
-	select {
-	case <-s.done:
-	case s.ch <- b:
-	default:
-		// client too slow: drop it, it reconnects with ?since=
-		s.close()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return
+	}
+	if s.budget.Add(int64(len(b))) <= maxQueuedFrameBytes {
+		select {
+		case s.ch <- b:
+			return
+		default:
+		}
+	}
+	s.budget.Add(-int64(len(b)))
+	s.closeLocked()
+}
+
+func (s *subscriber) closeLocked() {
+	if !s.closed {
+		s.closed = true
+		close(s.ch)
+		_ = s.conn.Close()
 	}
 }
 
 func (s *subscriber) close() {
-	s.once.Do(func() {
-		close(s.done)
-		_ = s.conn.Close()
-	})
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.closeLocked()
 }
 
 func (s *subscriber) writeLoop() {
-	for {
-		select {
-		case <-s.done:
-			return
-		case b := <-s.ch:
-			if err := s.conn.WriteMessage(websocket.TextMessage, b); err != nil {
-				s.close()
-				return
+	for b := range s.ch {
+		err := s.conn.WriteMessage(websocket.TextMessage, b)
+		s.budget.Add(-int64(len(b)))
+		if err != nil {
+			s.close()
+			for remaining := range s.ch {
+				s.budget.Add(-int64(len(remaining)))
 			}
+			return
 		}
 	}
 }
@@ -384,16 +425,19 @@ func (m *Manager) serveSessionWS(w http.ResponseWriter, r *http.Request) {
 		Thinking:        q.Get("thinking"),
 	})
 
-	sub := &subscriber{conn: conn, ch: make(chan []byte, maxBufferedLines+1024), done: make(chan struct{})}
+	sub := &subscriber{conn: conn, ch: make(chan []byte, maxReplayLines+128),
+		budget: &m.cache.queued, previews: q.Get("preview") == "1"}
 	sess.mu.Lock()
-	sub.send(stateMessage(sess.stateLocked(), "attached", nil, ""))
-	if since >= 0 {
-		for i, line := range sess.lines {
-			seq := sess.baseSeq + int64(i)
-			if seq >= since {
-				sub.send(lineMessage(seq, line))
-			}
-		}
+	m.cache.mu.Lock()
+	st := sess.stateWithCacheLocked()
+	var replay [][]byte
+	if w := m.cache.replay[sess.processID]; w != nil && since >= 0 && since < st.NextSeq {
+		replay = append(replay, w.frames[max(0, since-st.BufferStart):]...)
+	}
+	m.cache.mu.Unlock()
+	sub.send(stateMessage(st, "attached", nil, ""))
+	for _, frame := range replay {
+		sub.send(frame)
 	}
 	sess.subs[sub] = struct{}{}
 	sess.lastActivity = time.Now()

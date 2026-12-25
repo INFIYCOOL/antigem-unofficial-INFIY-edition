@@ -208,16 +208,10 @@ func (m *Manager) ensureTermuxPackages(ctx context.Context, j *installJob) error
 		return nil
 	}
 	j.logf("Installing Termux packages: %s", strings.Join(need, ", "))
-	prefix := m.termuxPrefix()
-	bin := filepath.Join(prefix, "bin", "pkg")
-	if _, err := os.Stat(bin); err != nil {
-		bin = filepath.Join(prefix, "bin", "apt-get")
-		if err := m.runLogged(ctx, j, "", bin, "update"); err != nil {
-			return err
-		}
-	}
-	// installing an installed package upgrades it to the newest version
-	if err := m.runLogged(ctx, j, "", bin, append([]string{"install", "-y"}, need...)...); err != nil {
+	err := cliutil.InstallTermuxPackages(m.termuxPrefix(), func(bin string, args ...string) error {
+		return m.runLogged(ctx, j, "", bin, args...)
+	}, need...)
+	if err != nil {
 		return fmt.Errorf("installing %s failed: %w", strings.Join(need, ", "), err)
 	}
 	return nil

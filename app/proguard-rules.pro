@@ -1,5 +1,10 @@
 # ProGuard & R8 optimization rules for AntiGem
 
+# Match the focus workaround in AntiGemApplication in optimized release builds (b/469958424).
+-assumevalues class androidx.compose.ui.ComposeUiFlags {
+    public static boolean isBypassUnfocusableComposeViewEnabled return false;
+}
+
 # Kotlin Coroutines
 -keepnames class kotlinx.coroutines.internal.MainDispatcherFactory {}
 -keepnames class kotlinx.coroutines.CoroutineExceptionHandler {}

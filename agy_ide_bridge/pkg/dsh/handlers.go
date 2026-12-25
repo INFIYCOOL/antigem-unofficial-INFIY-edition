@@ -42,6 +42,8 @@ var upgrader = websocket.Upgrader{
 //	POST /api/dsh/providers/test {provider fields, "api_key"?, "model"?}   one short message through the provider
 //	GET  /api/dsh/models[?start=1]           every provider's models with efforts and context (needs dsh running)
 //	POST /api/dsh/cancel {"session_id"}      stop the chat's turn and its shell jobs
+//	POST /api/dsh/cancel-turn {"session_id"} stop only the chat's turn before a replacement prompt
+//	GET  /api/dsh/jobs?session_id=ID         live jobs for one chat, independent of transcript pages
 //	POST /api/dsh/kill-job {"session_id","job_id"}   stop one shell job
 //	POST /api/dsh/model {"session_id","provider","model","reasoning_effort"?}   switch one chat's model
 //	GET  /api/dsh/sessions                   chats on disk, newest first (works while dsh is stopped)
@@ -83,8 +85,22 @@ func (m *Manager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		m.handleTestProvider(w, r)
 	case path == "/models" && r.Method == http.MethodGet:
 		m.handleModels(w, r)
-	case path == "/cancel" && r.Method == http.MethodPost:
-		m.handleCancel(w, r)
+	case (path == "/cancel" || path == "/cancel-turn") && r.Method == http.MethodPost:
+		m.handleCancel(w, r, path == "/cancel-turn")
+	case path == "/jobs" && r.Method == http.MethodGet:
+		id := r.URL.Query().Get("session_id")
+		if id == "" {
+			badRequest(w, "session_id is required")
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+		defer cancel()
+		jobs, err := m.control(ctx, "jobs", map[string]string{"sessionId": id})
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]interface{}{"success": true, "jobs": jobs})
 	case path == "/kill-job" && r.Method == http.MethodPost:
 		m.handleKillJob(w, r)
 	case path == "/model" && r.Method == http.MethodPost:
@@ -413,7 +429,7 @@ func (m *Manager) handleModels(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]interface{}{"success": true, "models": res})
 }
 
-func (m *Manager) handleCancel(w http.ResponseWriter, r *http.Request) {
+func (m *Manager) handleCancel(w http.ResponseWriter, r *http.Request, turnOnly bool) {
 	var body struct {
 		SessionID string `json:"session_id"`
 	}
@@ -423,7 +439,11 @@ func (m *Manager) handleCancel(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 	defer cancel()
-	res, err := m.control(ctx, "cancel", map[string]string{"sessionId": body.SessionID})
+	method := "cancel"
+	if turnOnly {
+		method = "cancelTurn"
+	}
+	res, err := m.control(ctx, method, map[string]string{"sessionId": body.SessionID})
 	if err != nil {
 		fail(w, err)
 		return
@@ -505,7 +525,7 @@ func (m *Manager) handleTranscript(w http.ResponseWriter, r *http.Request) {
 	maxBytes, ok4 := num("max_bytes", 0)
 	id := q.Get("session")
 	if !ok1 || !ok2 || !ok3 || !ok4 || !sessionIDRe.MatchString(id) {
-		badRequest(w, "expected ?session=ID[&tail=N[&max_bytes=B][&before_seq=S]|&after_seq=S]")
+		badRequest(w, "expected ?session=ID[&tail=N[&before_seq=S]|&after_seq=S][&max_bytes=B]")
 		return
 	}
 	t, err := m.readTranscript(r.Context(), id, int(tail), int(maxBytes), before, after, q.Get("memory") == "1")

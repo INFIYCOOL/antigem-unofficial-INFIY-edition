@@ -18,11 +18,65 @@ import (
 // claudeSkip: left whole when a tool result is cut (a diff card reads structuredPatch; picture data is "source").
 var claudeSkip = map[string]bool{"structuredPatch": true, "type": true, "source": true}
 
-// previewToolResults is raw with its long tool result strings cut (raw itself when nothing is cut).
+// Many short strings (arrays, structured patches, MCP content) can still
+// be huge after the ordinary per-string preview. Preserve the tool ids so
+// the card can request the original row from the transcript.
 func previewToolResults(raw []byte) []byte {
 	if len(raw) < preview.Min || !bytes.Contains(raw, []byte(`"tool_result"`)) {
 		return raw
 	}
+	if len(raw) <= 512<<10 {
+		if small := cutToolStrings(raw); len(small) <= 64<<10 {
+			return small
+		}
+	}
+	var row struct {
+		Type       string `json:"type"`
+		UUID       string `json:"uuid,omitempty"`
+		Parent     string `json:"parentUuid,omitempty"`
+		ParentTool string `json:"parent_tool_use_id,omitempty"`
+		Sidechain  bool   `json:"isSidechain,omitempty"`
+		Timestamp  string `json:"timestamp,omitempty"`
+		Size       int    `json:"antigem_full_size"`
+		Message    struct {
+			Content []struct {
+				Type    string          `json:"type"`
+				ID      string          `json:"tool_use_id"`
+				Error   bool            `json:"is_error,omitempty"`
+				Content json.RawMessage `json:"content"`
+			} `json:"content"`
+		} `json:"message"`
+	}
+	if json.Unmarshal(raw, &row) != nil || row.Type != "user" {
+		return raw
+	}
+	blocks := row.Message.Content[:0]
+	for _, block := range row.Message.Content {
+		if block.Type != "tool_result" || block.ID == "" || len(block.ID) > 256 {
+			continue
+		}
+		var text string
+		if len(blocks) < 2 && len(block.Content) > 0 && block.Content[0] == '"' {
+			_ = json.Unmarshal(block.Content, &text)
+		}
+		if text == "" {
+			text = "…"
+		}
+		block.Content, _ = preview.Encode(preview.Text(text))
+		blocks = append(blocks, block)
+		if len(blocks) == 64 {
+			break
+		}
+	}
+	if len(blocks) == 0 {
+		return raw
+	}
+	row.Size, row.Message.Content = len(raw), blocks
+	out, _ := preview.Encode(row)
+	return out
+}
+
+func cutToolStrings(raw []byte) []byte {
 	var line map[string]json.RawMessage
 	if json.Unmarshal(raw, &line) != nil {
 		return raw
@@ -96,11 +150,26 @@ func (m *Manager) toolResultLine(id, toolUseID string) ([]byte, error) {
 		return nil, err
 	}
 	defer f.Close()
-	want := []byte(`"tool_use_id":"` + toolUseID + `"`)
+	want := []byte(toolUseID)
 	var found []byte
 	err = scanLines(f, func(_ int64, b []byte) {
 		if found == nil && bytes.Contains(b, want) && bytes.Contains(b, []byte(`"tool_result"`)) {
-			found = append([]byte(nil), b...)
+			var row struct {
+				Message struct {
+					Content []struct {
+						Type string
+						ID   string `json:"tool_use_id"`
+					}
+				}
+			}
+			if json.Unmarshal(b, &row) == nil {
+				for _, block := range row.Message.Content {
+					if block.Type == "tool_result" && block.ID == toolUseID {
+						found = bytes.Clone(b)
+						break
+					}
+				}
+			}
 		}
 	})
 	return found, err

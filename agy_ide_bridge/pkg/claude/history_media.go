@@ -125,8 +125,10 @@ func (m *Manager) historyWithMediaRefs(chatID string, raw []byte) []byte {
 			}
 		}
 	}
-	if tur, ok := entry["toolUseResult"]; ok && scrubBase64(tur) {
-		changed = true
+	for _, key := range []string{"toolUseResult", "tool_use_result"} {
+		if tur, ok := entry[key]; ok && scrubBase64(tur) {
+			changed = true
+		}
 	}
 	if !changed {
 		return raw

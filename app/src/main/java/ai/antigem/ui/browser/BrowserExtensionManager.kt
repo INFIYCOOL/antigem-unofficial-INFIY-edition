@@ -582,7 +582,12 @@ class BrowserExtensionManager private constructor() {
             if (!ok) {
                 runCatching { PluginBridge.restore(installed.folderName) }
                 publish()
-                error(L.browser.extensionManager.nameWasNotInstalled(installed.name))
+                val reason = if (previous == null) {
+                    L.browser.extensionManager.installCanceledWithoutApproval(installed.name)
+                } else {
+                    L.browser.extensionManager.updateCanceledWithoutApproval(installed.name)
+                }
+                error(reason)
             }
         }
         if (previous?.isEnabled == true) unloadIfLoaded(previous.id)
