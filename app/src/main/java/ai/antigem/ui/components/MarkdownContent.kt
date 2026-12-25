@@ -3040,6 +3040,13 @@ private fun buildRichAnnotatedString(
             val mathContent = if (fullMatch.startsWith("$")) fullMatch.removePrefix("$").removeSuffix("$").removePrefix("$").removeSuffix("$").trim()
             else fullMatch.removePrefix("\\(").removeSuffix("\\)").trim()
 
+            // Compose requires non-empty alternate text for inline content.
+            if (mathContent.isBlank()) {
+                builder.append(fullMatch)
+                lastEnd = end
+                continue
+            }
+
             val mathId = "inline_math_${inlineContentMap.size}"
             val textSizePx = if (density != null) with(density) { 14.5.sp.toPx() } else 38f
             val baseColor = if (isDark) android.graphics.Color.parseColor("#F59E0B") else android.graphics.Color.parseColor("#C2410C")
