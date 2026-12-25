@@ -22,6 +22,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
@@ -57,16 +58,23 @@ sealed interface OpenHandsSocketEvent {
 }
 
 /**
- * `/api/openhands/`: the OpenHands CLI the bridge installs and runs. A turn is one `openhands --headless --json` run;
- * every line it prints comes over [events], and the bridge keeps them under the run's id.
+ * `/api/openhands/`: the OpenHands CLI the bridge installs, and the turns it runs with the SDK. Every event of a turn
+ * comes over [events] as the bridge prints it, and the bridge keeps the lines under the run's id.
  */
-class OpenHandsBridgeClient(private val bridge: AgyBridgeService = AgyBridgeService.instance) {
+class OpenHandsBridgeClient(
+    private val bridgeUrl: () -> String = { AuthPreferences.currentBridgeHttpUrl },
+    http: OkHttpClient? = null,
+    ws: OkHttpClient? = null
+) {
     private val jsonType = "application/json".toMediaType()
 
-    private fun base() = AuthPreferences.currentBridgeHttpUrl.trimEnd('/')
+    private fun base() = bridgeUrl().trimEnd('/')
     private fun url(path: String) = base() + "/api/openhands" + path
 
-    private val client by lazy { bridge.client.newBuilder().readTimeout(120, TimeUnit.SECONDS).build() }
+    private val client by lazy {
+        (http ?: AgyBridgeService.instance.client).newBuilder().readTimeout(120, TimeUnit.SECONDS).build()
+    }
+    private val wsClient by lazy { ws ?: AgyBridgeService.instance.wsClient }
 
     private suspend fun execute(request: Request): String = withContext(Dispatchers.IO) {
         client.newCall(request).execute().use { resp ->
@@ -224,7 +232,7 @@ class OpenHandsBridgeClient(private val bridge: AgyBridgeService = AgyBridgeServ
                 close()
             }
         }
-        val ws = bridge.wsClient.newWebSocket(Request.Builder().url(wsUrl).build(), listener)
+        val ws = wsClient.newWebSocket(Request.Builder().url(wsUrl).build(), listener)
         awaitClose { ws.close(1000, null) }
         // a whole turn must arrive: a dropped line would leave a card spinning forever
     }.buffer(Channel.UNLIMITED)

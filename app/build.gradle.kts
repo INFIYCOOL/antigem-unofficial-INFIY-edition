@@ -335,6 +335,15 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            // Robolectric fetches its android-all jar itself; a machine that cannot reach Maven Central points it at a
+            // folder that holds the jar instead (CI leaves this unset and downloads)
+            System.getenv("ROBOLECTRIC_DEPENDENCY_DIR")?.let { dir ->
+                it.systemProperty("robolectric.offline", "true")
+                it.systemProperty("robolectric.dependency.dir", dir)
+            }
+        }
     }
 }
 
@@ -430,6 +439,10 @@ dependencies {
   testImplementation(libs.kotlinx.coroutines.test)
   // the real org.json for unit tests: android.jar only stubs it, so JSONObject() was null in JVM tests
   testImplementation(libs.org.json)
+  // Robolectric runs the Android framework (an Application, SharedPreferences, files) on the JVM, so the agent
+  // backends can be run end to end against a real bridge server in `test` instead of only on a device
+  testImplementation(libs.robolectric)
+  testImplementation(libs.androidx.test.core)
 
   // Instrumented tests: jUnit rules and runners
   androidTestImplementation(libs.androidx.test.core)

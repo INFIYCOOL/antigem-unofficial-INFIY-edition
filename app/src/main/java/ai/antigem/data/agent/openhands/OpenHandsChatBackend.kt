@@ -42,11 +42,20 @@ enum class OpenHandsState(val label: String) {
 
     /** Nothing can run until it is fixed (checked before a team member or a turn is started). */
     val isBlocking: Boolean get() = this == NOT_INSTALLED || this == OFFLINE || this == REFUSED
+
+    /** What the chat tells the user to do when a message cannot be sent in this state. */
+    val advice: String
+        get() = when (this) {
+            NOT_INSTALLED -> "install it in Settings → OpenHands."
+            REFUSED -> "turn OpenHands on in the server's settings, then restart it."
+            OFFLINE -> "wait for the bridge to reconnect, then send the message again."
+            else -> "try again in a moment."
+        }
 }
 
 /**
- * OpenHands (`openhands`) as the bridge runs it: headless, one turn per message (`openhands --headless --json -t …`),
- * its lines streamed over `/api/openhands/events`.
+ * OpenHands as the bridge runs it: one turn per message, through the SDK driver the bridge installs, with the turn's
+ * events streamed over `/api/openhands/events`.
  *
  * Headless approves its own actions (the CLI documents that it cannot be changed), so a turn works inside the chat's
  * folder: that folder, and nothing wider, is what it may change. Each message is its own turn; the chat's earlier
@@ -311,8 +320,8 @@ class OpenHandsChatBackend(
             _toasts.tryEmit("OpenHands is still working on the last message")
             return
         }
-        if (_state.value == OpenHandsState.NOT_INSTALLED || _state.value == OpenHandsState.REFUSED) {
-            _conversationError.value = _state.value.label + ": install it in Settings → OpenHands."
+        if (_state.value.isBlocking) {
+            _conversationError.value = _state.value.label + ": " + _state.value.advice
             return
         }
         val chatId = openId ?: return
@@ -602,12 +611,18 @@ class OpenHandsChatBackend(
         }
     )
 
+    /** The card a tool's name gets: the SDK's own names first, then the aliases other builds print. */
     private fun toolTypeOf(action: String): ToolType = when (action.lowercase()) {
-        "terminal", "bash", "run" -> ToolType.BASH
-        "file_editor", "read" -> ToolType.VIEW_FILE
-        "write", "edit", "str_replace", "apply_patch" -> ToolType.EDIT_FILE
-        "browser_tool_set", "browse", "read_url" -> ToolType.READ_URL
-        "think", "task_tracker", "finish" -> ToolType.SYSTEM_NOTIFICATION
+        "terminal", "bash", "run", "execute_bash", "shell", "cmd" -> ToolType.BASH
+        "file_editor", "read", "view", "read_file" -> ToolType.VIEW_FILE
+        "list_dir", "ls" -> ToolType.LIST_DIR
+        "grep", "grep_search" -> ToolType.GREP_SEARCH
+        "glob", "find" -> ToolType.FIND
+        "write", "edit", "str_replace", "str_replace_editor", "apply_patch", "edit_file", "create_file" ->
+            ToolType.EDIT_FILE
+        "browser", "browser_tool_set", "browse", "read_url", "fetch" -> ToolType.READ_URL
+        "web_search", "search" -> ToolType.SEARCH_WEB
+        "think", "task_tracker", "finish", "delegate", "todo_write" -> ToolType.SYSTEM_NOTIFICATION
         else -> ToolType.UNKNOWN
     }
 
