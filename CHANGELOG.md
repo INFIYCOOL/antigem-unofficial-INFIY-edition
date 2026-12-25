@@ -7,6 +7,12 @@ edit it by hand.
 For what the app can do today, see the [README](README.md) and the [docs](https://antigem.github.io/docs/). The whole
 documentation as one text file, for AI tools: [llms-full.txt](https://antigem.github.io/llms-full.txt).
 
+## 2.7.1 · 2026-12-25
+
+1. Pictures, web search, plugin updates, Web Sync and the agent tools now share one set of connections: a chat that opens several pictures reuses the connection the first one made instead of repeating the TLS handshake, and the app keeps one set of idle network threads instead of one per feature
+2. A markdown link at the end of a sentence is trimmed without copying the text once per trailing character (a smaller, quieter parse of replies full of links)
+3. Builds no longer rebuild the Go bridge when its source did not change (an unchanged bridge is now up to date or restored from the build cache), so a release builds faster and CI spends its time on the app
+
 ## 2.7.0 · 2026-12-25
 
 1. The agent bridge is now upstream's (3.0.0-beta.6): a QUIC/WebRTC transport for the phone, netcap and MCP fixes, Claude's live session view, and the newer Claude/Codex/OpenCode handlers - this fork's own additions (the OpenHands client, the guest probe, the editor routes) are kept on top of it
